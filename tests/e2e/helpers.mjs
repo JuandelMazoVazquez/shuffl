@@ -19,8 +19,22 @@ export async function installMock(page, { lang = 'es', logoNotice = false, purge
   return state;
 }
 
+/**
+ * Pantalla sin sesión (v1.6): sin Client ID guardado sale la elección entre la demo y configurar; «Ya tengo mi Client ID»
+ * lleva al paso de conectar. Con un Client ID guardado el asistente ya abre en ese paso.
+ */
+export async function toConnect(page) {
+  await expect(page.locator('#setup-have-id:visible, #client-id:visible').first()).toBeVisible();
+  if (await page.locator('#setup-have-id').isVisible()) await page.locator('#setup-have-id').click();
+  await expect(page.locator('#client-id')).toBeVisible();
+}
+
+/** Se ve la pantalla sin sesión (elegir camino o el asistente). */
+export const setupShown = (page) => expect(page.locator('#setup-have-id:visible, #client-id:visible').first()).toBeVisible();
+
 export async function login(page) {
   await page.goto('/');
+  await toConnect(page);
   await page.locator('#client-id').fill(CLIENT_ID);
   await page.locator('#connect').click();
   await expect(page.locator('#tab-home')).toBeVisible();
@@ -35,6 +49,8 @@ const PARENT_TAB = {
 /** Abre una pantalla secundaria desde su pestaña (Más, Descubrir o Shuffle), como lo haría una persona. */
 export async function openPanel(page, key) {
   await page.locator(`#tab-${PARENT_TAB[key]}`).click();
+  // «Elige por mí» va junto al buscador de Barajar: con un resultado a la vista, primero se vuelve a la selección.
+  if (key === 'roulette' && await page.locator('#panel-shuffle #result-back').isVisible()) await page.locator('#panel-shuffle #result-back').click();
   await page.locator(`#card-${key}`).click();
   await expect(page.locator(`#panel-${key}`)).toBeVisible();
 }
@@ -56,3 +72,9 @@ export async function shot(page, path, opts = {}) {
   await page.screenshot({ path, ...opts });
 }
 export const names = (list) => list.tracks.map((t) => t.name);
+/** Despliega las opciones de destino de Barajar («Cambiar» junto a la línea del destino) si están plegadas. */
+export async function destOptions(page) {
+  const btn = page.locator('#dest-change');
+  if (await btn.getAttribute('aria-expanded') !== 'true') await btn.click();
+  await expect(page.locator('#dest-box')).toBeVisible();
+}

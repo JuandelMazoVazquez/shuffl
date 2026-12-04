@@ -69,7 +69,7 @@ test('enlaces con una mezcla o playlist que no existe, ajena o con id raro no es
 
 test('sin sesión el enlace no hace nada y se quita de la dirección', async ({ page }) => {
   await page.goto('/?mezcla=m1&play=1');
-  await expect(page.locator('#connect')).toBeVisible();
+  await expect(page.locator('#setup-start')).toBeVisible();
   expect(page.url()).toBe(BASE);
   expect(state.writes).toEqual([]);
 });
@@ -77,12 +77,14 @@ test('sin sesión el enlace no hace nada y se quita de la dirección', async ({ 
 test('«Crear atajo de Siri» muestra el enlace de la mezcla, los pasos y el aviso de Safari', async ({ page }) => {
   await login(page);
   await page.locator('#tab-home').click();
+  // v1.6: el atajo está en el menú «⋯» de la mezcla.
+  await page.getByRole('button', { name: 'Más acciones de Coche' }).click();
   await page.getByRole('button', { name: 'Crear atajo de Siri para Coche' }).click();
   const sheet = page.locator('#shortcut-sheet');
   await expect(sheet).toBeVisible();
-  await expect(page.locator('#shortcut-link')).toHaveValue(new RegExp(`^${BASE.replace(/[.?]/g, (c) => `\\${c}`)}\\?mezcla=m1&play=1&k=[A-Za-z0-9_-]{22}$`));
+  await expect(page.locator('#shortcut-link')).toHaveText(new RegExp(`^${BASE.replace(/[.?]/g, (c) => `\\${c}`)}\\?mezcla=m1&play=1&k=[A-Za-z0-9_-]{22}$`));
   const key = await page.evaluate(() => JSON.parse(localStorage.getItem('shuffl.linkKey')));
-  await expect(page.locator('#shortcut-link')).toHaveValue(new RegExp(`k=${key}$`));
+  await expect(page.locator('#shortcut-link')).toHaveText(new RegExp(`k=${key}$`));
   await expect(sheet).toContainText('«Oye Siri, Shuffl coche»');
   await expect(sheet).toContainText('Abrir URL');
   await expect(sheet).toContainText('Safari');
@@ -101,6 +103,7 @@ test('la ayuda explica CarPlay y el atajo sale en inglés', async ({ page }) => 
   await openPanel(page, 'settings');
   await page.locator('#lang-select').selectOption('en');
   await page.locator('#tab-home').click();
+  await page.getByRole('button', { name: 'More actions for Coche' }).click();
   await page.getByRole('button', { name: 'Create Siri shortcut for Coche' }).click();
   await expect(page.locator('#shortcut-sheet')).toContainText('Open URLs');
 });

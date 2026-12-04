@@ -55,13 +55,13 @@ test('peticiones por acción con una cuenta realista', async ({ page }) => {
   });
   await measure('Reproducir ahora', async () => {
     await page.locator('#play-now:visible').click();
-    await expect(page.locator('.play-info:visible')).toContainText(/Reproduciendo|Sonando/);
+    await expect(page.locator('#play-msg')).toContainText(/Reproduciendo|Sonando/);
   });
   await measure('Volver a barajar (misma playlist)', async () => {
     await page.locator('#reshuffle').click();
   });
   await measure('Shuffle de la misma playlist otra vez', async () => {
-    await page.locator('#panel-shuffle .result').getByRole('button', { name: 'Volver', exact: true }).click();
+    await page.locator('#panel-shuffle .result').getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
     await page.locator('#shuffle-go').click();
     await expect(page.locator('#result-meta:visible')).toBeVisible();
   });
@@ -123,7 +123,7 @@ test('peticiones en frío: Descubre, Olvidadas, Comprobar conexión y Prueba com
     await expect(page.locator('#panel-forgotten #result-meta')).toBeVisible();
   });
   await measure('Olvidadas (2.ª vez)', async () => {
-    await page.locator('#panel-forgotten .result').getByRole('button', { name: 'Volver', exact: true }).click();
+    await page.locator('#panel-forgotten .result').getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
     await page.locator('#forgotten-go').click();
     await expect(page.locator('#panel-forgotten #result-meta')).toBeVisible();
   });

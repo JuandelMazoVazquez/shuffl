@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('4 pestañas, Inicio sin historial con «Empezar» y «volver» a la pestaña', async ({ page }) => {
   await login(page);
-  await expect(page.locator('nav.tabs button')).toHaveText(['Inicio', 'Shuffle', 'Descubrir', 'Más']);
+  await expect(page.locator('nav.tabs button')).toHaveText(['Inicio', 'Barajar', 'Descubrir', 'Más']);
   await page.locator('#tab-home').click();
   await expect(page.locator('#welcome-card')).toContainText('Aleatorio de verdad para tus playlists');
   await expect(page.locator('#mixes-empty')).toBeVisible();
@@ -24,6 +24,36 @@ test('4 pestañas, Inicio sin historial con «Empezar» y «volver» a la pesta�
   await shot(page, 'docs/capturas/21-descubrir.png');
   await page.locator('#tab-more').click();
   await shot(page, 'docs/capturas/22-mas.png');
+});
+
+test('Más en tres grupos por uso: herramientas primero, la prueba en una fila destacada, y Descubrir dice qué crea cada opción', async ({ page }) => {
+  await login(page);
+  await page.locator('#tab-more').click();
+  const more = page.locator('#panel-more');
+  await expect(more.locator('h2:not(.tool-title)')).toHaveText(['Herramientas', 'Sobre Shuffl', 'Cuenta y app']);
+  const ids = await more.locator('.cards').evaluateAll((groups) => groups.map((g) => [...g.querySelectorAll('.card')].map((c) => c.id)));
+  expect(ids).toEqual([
+    ['card-sort', 'card-dups', 'card-split', 'card-snap', 'card-orphans', 'card-backup'],
+    ['card-proof'],
+    ['card-pin', 'card-undo', 'card-settings', 'card-diag'],
+  ]);
+  // Ronda 6: Deshacer tiene entrada propia (antes solo estaba dentro de Ajustes) y lleva a su apartado.
+  await page.locator('#card-undo').click();
+  await expect(page.locator('#panel-settings')).toBeVisible();
+  await expect(page.locator('#settings-undo')).toBeFocused();
+  await expect(page.locator('#settings-undo')).toBeInViewport();
+  await page.locator('#tab-more').click();
+  // La prueba, una fila destacada compacta (56-72 px) con su minigráfico como icono.
+  const proof = page.locator('#card-proof');
+  await expect(proof).toHaveClass(/promo/);
+  await expect(proof.locator('.proof-mini span')).toHaveCount(10);
+  await expect(proof.locator('.card-icon')).toHaveCount(0);
+  const ph = (await proof.boundingBox()).height;
+  expect(ph).toBeGreaterThanOrEqual(56);
+  expect(ph).toBeLessThanOrEqual(72);
+  await page.locator('#tab-discover').click();
+  for (const key of ['new', 'explore', 'forgotten']) await expect(page.locator(`#card-${key} .card-sub`)).toContainText('Crea una playlist');
+  await expect(page.locator('#card-summary .card-sub')).toContainText('Crea una imagen');
 });
 
 test('el cambio de pestaña es inmediato, sin View Transitions ni saltos de layout (CLS ≈ 0)', async ({ page }) => {
@@ -67,7 +97,7 @@ test('cada pestaña conserva su posición de scroll', async ({ page }) => {
   expect(await page.evaluate(() => window.scrollY)).toBe(y);
 });
 
-test('Inicio tras barajar: tarjeta con carátula, nombre, fecha, «Volver a barajar» y «Barajar otra cosa»', async ({ page }) => {
+test('Inicio tras barajar: tarjeta con carátula, nombre, fecha, «Barajar otra vez» y «Elegir otras playlists»', async ({ page }) => {
   await login(page);
   await pick(page, 'shuffle', 'Rock');
   await page.locator('#shuffle-go').click();
@@ -81,6 +111,7 @@ test('Inicio tras barajar: tarjeta con carátula, nombre, fecha, «Volver a bara
   expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeLessThan(80);
   await shot(page, 'docs/capturas/08-inicio.png');
+  await expect(page.locator('#hero-other')).toHaveText('Elegir otras playlists');
   await page.locator('#hero-other').click();
   await expect(page.locator('#panel-shuffle')).toBeVisible();
   await page.locator('#tab-home').click();
@@ -132,7 +163,8 @@ test('el resultado: nombre, canciones y duración, ▶ Reproducir y Abrir arriba
   await expect(head.locator('#play-now')).toBeVisible();
   await expect(head.locator('#open-spotify')).toHaveAttribute('href', /open\.spotify\.com\/playlist\//);
   const covers = page.locator('#panel-shuffle .tracks img.track-cover');
-  await expect(covers).toHaveCount(30);
+  // Se pintan las 12 primeras (el resto, al pedirlas o al editar).
+  await expect(covers).toHaveCount(12);
   await expect(covers.first()).toHaveAttribute('src', /-300$/);
   // Tamaño de layout: durante el reparto de naipes la carátula va girada y escalada (transform), pero ocupa 48×48.
   const size = await covers.first().evaluate((img) => [img.offsetWidth, img.offsetHeight, getComputedStyle(img).objectFit]);
