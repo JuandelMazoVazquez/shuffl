@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { CLIENT_ID } from './mock.mjs';
-import { installMock, login, idle, pick, names, shot, openPanel, moreOptions, BASE } from './helpers.mjs';
+import { installMock, login, idle, pick, names, shot, openPanel, moreOptions, BASE, toConnect, destOptions } from './helpers.mjs';
 
 const SHOTS = 'docs/capturas';
 mkdirSync(SHOTS, { recursive: true });
@@ -15,12 +15,14 @@ test.beforeEach(async ({ page }) => {
 test('pantalla inicial, guía y login completo con PKCE', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Shuffl' })).toBeVisible();
-  await expect(page.locator('.copybox input')).toHaveValue(BASE);
+  await expect(page.locator('.copybox .copy-value')).toHaveText(BASE);
   await shot(page, `${SHOTS}/01-bienvenida.png`, { fullPage: true });
+
+  await toConnect(page);
 
   await page.locator('#client-id').fill('mal');
   await page.locator('#connect').click();
-  await expect(page.getByRole('alert')).toContainText('32 caracteres');
+  await expect(page.getByRole('alert')).toContainText('32 letras y números');
 
   await login(page);
   expect(state.authorizeParams.code_challenge_method).toBe('S256');
@@ -62,10 +64,10 @@ test('barajar dos playlists combinadas en «Mix · Shuffl», volver a barajar y 
   // Playlist nueva: se crea y se llena en bloques de 100 (nada que sobrescribir).
   expect(state.writes.filter((w) => w.op === 'put' && w.id === created.id)).toHaveLength(0);
   expect(state.writes.filter((w) => w.op === 'post' && w.id === created.id)).toHaveLength(2);
-  await expect(page.locator('#panel-shuffle .tracks .track')).toHaveCount(30);
+  await expect(page.locator('#panel-shuffle .tracks .track')).toHaveCount(12);
 
   const first = names(created).join();
-  await page.getByRole('button', { name: 'Volver a barajar' }).click();
+  await page.getByRole('button', { name: 'Barajar otra vez' }).click();
   await idle(page);
   expect(created.tracks).toHaveLength(180);
   expect(names(created).join()).not.toBe(first);
@@ -76,7 +78,7 @@ test('barajar dos playlists combinadas en «Mix · Shuffl», volver a barajar y 
   await expect(page.getByText('Cambio deshecho.')).toBeVisible();
   expect(names(created).join()).toBe(first);
 
-  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.locator('#panel-shuffle .btn.primary.big').click();
   await idle(page);
   await expect(page.locator('#result-meta:visible', { hasText: /^180 (canciones|songs) ·/ })).toBeVisible();
@@ -90,7 +92,7 @@ test('si la playlist «· Shuffl» desaparece se crea una nueva', async ({ page 
   await expect(page.locator('#result-meta:visible', { hasText: /^120 (canciones|songs) ·/ })).toBeVisible();
   const old = [...state.lists.values()].find((l) => l.name === 'Rock · Shuffl');
   state.lists.delete(old.id);
-  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.locator('#panel-shuffle .btn.primary.big').click();
   await expect(page.locator('#result-meta:visible', { hasText: /^120 (canciones|songs) ·/ })).toBeVisible();
   const now = [...state.lists.values()].filter((l) => l.name === 'Rock · Shuffl');
@@ -103,6 +105,7 @@ test('barajar la propia playlist pide confirmación y se puede deshacer', async 
   await pick(page, 'shuffle', 'Rock');
   const before = names(state.lists.get('pl_rock')).join();
   await moreOptions(page);
+  await destOptions(page);
   await page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).click();
   state.dismissNext = true;
   await page.locator('#panel-shuffle .btn.primary.big').click();
@@ -132,7 +135,7 @@ test('ordenar «Tus me gusta» por título a una playlist nueva y atajo de copia
   expect(names(created)).toEqual([...names(created)].sort((a, b) => a.localeCompare(b)));
   expect(created.tracks).toHaveLength(60);
 
-  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.getByRole('button', { name: /Copiar Tus me gusta a una playlist/ }).click();
   await expect(page.getByText('Listo: 60 canciones copiadas')).toBeVisible();
   const copy = state.lists.get('new2');
@@ -162,7 +165,11 @@ test('duplicados: analizar, quitar del original y deshacer', async ({ page }) =>
 
   const original = state.lists.get('pl_dupes').tracks.map((t) => t.uri);
   await page.getByRole('button', { name: 'Quitar del original' }).click();
-  await expect(page.getByText('Listo: 3 repetidas quitadas')).toBeVisible();
+  // Cuántas se quitaron solo lo dice el antetítulo: se ve, no solo lo oye el lector.
+  const kicker = page.locator('#panel-dups .result-kicker');
+  await expect(kicker).toHaveText('Listo: 3 repetidas quitadas');
+  await expect(kicker).toBeVisible();
+  expect((await kicker.boundingBox()).width).toBeGreaterThan(100);
   const after = state.lists.get('pl_dupes').tracks;
   expect(after).toHaveLength(5);
   expect(after.map((t) => t.name)).toContain('Otra - Live');
@@ -219,7 +226,7 @@ test('copia de seguridad: exportar JSON y CSV y restaurar', async ({ page }) => 
 test('ajustes: Redirect URI, idioma e inglés, cerrar sesión', async ({ page }) => {
   await login(page);
   await openPanel(page, 'settings');
-  await expect(page.locator('#panel-settings .copybox input')).toHaveValue(BASE);
+  await expect(page.locator('#panel-settings .copybox .copy-value')).toHaveText(BASE);
   await expect(page.locator('#settings-client-id')).toHaveValue(CLIENT_ID);
   await shot(page, `${SHOTS}/07-ajustes.png`, { fullPage: true });
   await page.locator('#lang-select').selectOption('en');
@@ -247,6 +254,7 @@ test('escritura a medias: reintentar no pisa el Deshacer y Deshacer recupera el 
   await pick(page, 'shuffle', 'Rock');
   const original = state.lists.get('pl_rock').tracks.map((t) => t.uri);
   await moreOptions(page);
+  await destOptions(page);
   await page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).click();
   state.failNextPost = true;
   await page.locator('#panel-shuffle .btn.primary.big').click();
@@ -283,6 +291,7 @@ test('Deshacer no se aplica si la playlist cambió después de la operación', a
   await login(page);
   await pick(page, 'shuffle', 'Rock');
   await moreOptions(page);
+  await destOptions(page);
   await page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).click();
   await page.locator('#panel-shuffle .btn.primary.big').click();
   await expect(page.locator('#result-meta:visible', { hasText: /^120 (canciones|songs) ·/ })).toBeVisible();
@@ -299,11 +308,12 @@ test('volver a barajar a medias: Deshacer sigue recuperando el original y otra p
   await pick(page, 'shuffle', 'Rock');
   const original = state.lists.get('pl_rock').tracks.map((t) => t.uri);
   await moreOptions(page);
+  await destOptions(page);
   await page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).click();
   await page.locator('#panel-shuffle .btn.primary.big').click();
   await expect(page.locator('#result-meta:visible', { hasText: /^120 (canciones|songs) ·/ })).toBeVisible();
   state.failNextPost = true;
-  await page.getByRole('button', { name: 'Volver a barajar' }).click();
+  await page.getByRole('button', { name: 'Barajar otra vez' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(state.lists.get('pl_rock').tracks).toHaveLength(100);
 
@@ -367,4 +377,60 @@ test('importar: archivo enorme se rechaza sin leerlo', async ({ page }) => {
   await openPanel(page, 'backup');
   await page.locator('#restore-file').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.alloc(21 * 1024 * 1024, 32) });
   await expect(page.getByRole('alert')).toContainText('demasiado grande');
+});
+
+test('tras barajar, el foco va al nombre de la playlist y se anuncia; «Volver a la selección» lo devuelve al formulario', async ({ page }) => {
+  await login(page);
+  await pick(page, 'shuffle', 'Rock');
+  await page.locator('#shuffle-go').click();
+  await idle(page);
+  const title = page.locator('#panel-shuffle #result-playlist');
+  await expect(title).toHaveText('Rock · Shuffl');
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute('tabindex', '-1');
+  await expect(page.locator('#sr-announce')).toHaveAttribute('aria-live', 'polite');
+  await expect(page.locator('#sr-announce')).toContainText('Rock · Shuffl');
+  await expect(page.locator('#sr-announce')).toContainText('120 canciones');
+  // Lista parcial: las primeras 12 y «Ver 108 canciones más», que pinta todas (ya están en memoria: sin peticiones) y
+  // lleva el foco a la primera nueva.
+  await expect(page.locator('.result-tracks .track:visible')).toHaveCount(12);
+  await expect(page.locator('#show-all-tracks')).toHaveText('Ver 108 canciones más');
+  await page.locator('#show-all-tracks').click();
+  await expect(page.locator('.result-tracks .track:visible')).toHaveCount(120);
+  await expect(page.locator('#show-all-tracks')).toBeHidden();
+  await expect(page.locator('.result-tracks .track').nth(12)).toBeFocused();
+  // El regreso está arriba, el primero del resultado, y el foco no se queda en body.
+  await page.locator('.result-back').click();
+  await expect(page.locator('#panel-shuffle .tool-title:visible').first()).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+});
+
+test('quitar una canción del resultado se puede deshacer y vuelve a guardarse', async ({ page }) => {
+  await login(page);
+  await pick(page, 'shuffle', 'Rock');
+  await page.locator('#shuffle-go').click();
+  await idle(page);
+  const created = [...state.lists.values()].find((l) => l.name === 'Rock · Shuffl');
+  const first = page.locator('.result-tracks .track').first();
+  const name = await first.locator('.track-name').textContent();
+  // La × solo existe dentro de «Editar canciones» (igual en el móvil y en el escritorio).
+  await expect(first.locator('.track-remove')).toBeHidden();
+  await page.locator('#panel-shuffle .edit-toggle').click();
+  await first.locator('.track-remove').click();
+  // Mientras se edita en el móvil, lo quitado y Deshacer van en la barra fija de la edición (no se repiten en la lista).
+  await expect(page.locator('#edit-dock-text')).toHaveText('Editando · 1 quitada');
+  await expect(page.locator('#edit-dock-undo')).toHaveAttribute('aria-label', `Deshacer: vuelve «${name}»`);
+  await expect(page.locator('#removed-bar')).toBeHidden();
+  // El aviso de guardado, junto a la lista.
+  await expect(page.locator('#panel-shuffle #list-status .live')).toHaveText('Guardado en Spotify.', { timeout: 10000 });
+  expect(created.tracks).toHaveLength(119);
+  // Al terminar, el aviso con Deshacer queda junto a la lista.
+  await page.locator('#edit-done').click();
+  await expect(page.locator('#removed-bar')).toBeVisible();
+  await expect(page.locator('#removed-msg')).toContainText(name);
+  await page.locator('#undo-remove').click();
+  await expect(page.locator('.result-tracks .track').first().locator('.track-name')).toHaveText(name);
+  await expect(page.locator('#removed-bar')).toBeHidden();
+  await expect.poll(() => created.tracks.length, { timeout: 10000 }).toBe(120);
+  expect(created.tracks[0].name).toBe(name);
 });

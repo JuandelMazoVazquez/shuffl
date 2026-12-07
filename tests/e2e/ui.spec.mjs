@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMock, login, idle, pick, shot, openPanel } from './helpers.mjs';
+import { installMock, login, idle, pick, shot, openPanel, toConnect } from './helpers.mjs';
 
 let state;
 
@@ -36,7 +36,7 @@ test('Inicio: tarjetas de atajo, y «volver a barajar mi última mezcla» aparec
   await idle(page);
 
   await page.locator('#tab-home').click();
-  await expect(page.locator('#card-last-mix')).toContainText('Volver a barajar');
+  await expect(page.locator('#card-last-mix')).toContainText('Barajar otra vez');
   await expect(page.locator('#again-name')).toHaveText('Rock + Chill');
   await shot(page, 'docs/capturas/08-inicio.png');
   const before = state.writes.length;
@@ -50,30 +50,47 @@ test('Inicio: tarjetas de atajo, y «volver a barajar mi última mezcla» aparec
 test('tema oscuro por defecto, se cambia en Ajustes, se recuerda y «como el sistema» respeta el sistema', async ({ page }) => {
   await login(page);
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
-  expect(await bg(page)).toBe('#0b0b0b');
+  expect(await bg(page)).toBe('#121212');
   await openPanel(page, 'settings');
   await page.locator('#theme-select').selectOption('light');
-  expect(await bg(page)).toBe('#ffffff');
+  expect(await bg(page)).toBe('#f5f5f0');
   await page.locator('#tab-shuffle').click();
   await shot(page, 'docs/capturas/09-tema-claro.png');
   await page.reload();
-  expect(await bg(page)).toBe('#ffffff');
+  expect(await bg(page)).toBe('#f5f5f0');
   await openPanel(page, 'settings');
   await page.locator('#theme-select').selectOption('auto');
   await page.emulateMedia({ colorScheme: 'dark' });
-  expect(await bg(page)).toBe('#0b0b0b');
+  expect(await bg(page)).toBe('#121212');
   await page.emulateMedia({ colorScheme: 'light' });
-  expect(await bg(page)).toBe('#ffffff');
+  expect(await bg(page)).toBe('#f5f5f0');
 });
 
-test('el fondo toma el color dominante de la portada de la playlist seleccionada', async ({ page }) => {
+test('el resultado se tiñe con el color de la carátula que se ve; una vista sin cabecera de playlist no se tiñe', async ({ page }) => {
   await login(page);
   const tint = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--tint'));
+  const bodyBg = () => page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+  // El color de la imagen de la cabecera, calculado aparte con el mismo método.
+  const shownColor = (panel) => page.evaluate(async (sel) => {
+    const { imageDominantColor, rgbCss } = await import('/js/color.js');
+    return rgbCss(await imageDominantColor(document.querySelector(`${sel} .result-cover img`).src));
+  }, `#panel-${panel}`);
+  await pick(page, 'shuffle', 'Rock');
   expect(await tint()).toBe('');
-  await pick(page, 'shuffle', 'Rock');
-  await expect.poll(tint).toBe('rgb(200, 40, 60)');
-  await pick(page, 'shuffle', 'Rock');
-  await expect.poll(tint).toBe('');
+  await page.locator('#shuffle-go').click();
+  await idle(page);
+  // Con portada propia generada se ve esa, y el tinte sale de ella (no de la portada de Rock).
+  const shuffled = await shownColor('shuffle');
+  expect(shuffled).not.toBe('rgb(200, 40, 60)');
+  await expect.poll(tint).toBe(shuffled);
+  expect(await bodyBg()).toContain('linear-gradient');
+
+  await openPanel(page, 'dups');
+  await pick(page, 'dups', 'Con repetidas');
+  await page.getByRole('button', { name: 'Analizar' }).click();
+  await expect(page.locator('#panel-dups .result-title')).toBeVisible();
+  await idle(page);
+  expect(await bodyBg()).toBe('none');
 });
 
 test('esqueletos mientras cargan las playlists', async ({ page }) => {
@@ -82,6 +99,7 @@ test('esqueletos mientras cargan las playlists', async ({ page }) => {
     await route.fallback();
   });
   await page.goto('/');
+  await toConnect(page);
   await page.locator('#client-id').fill('0123456789abcdef0123456789abcdef');
   await page.locator('#connect').click();
   await page.locator('#tab-shuffle').click();
@@ -151,4 +169,37 @@ test('tirar hacia abajo desde arriba refresca las playlists', async ({ page }) =
   await expect(page.locator('#ptr')).toHaveText('Playlists actualizadas');
   expect(loads).toBeGreaterThan(0);
   await expect(page.locator('#panel-shuffle label.row', { hasText: 'Recién llegada' })).toBeVisible();
+});
+
+test('búsqueda sin resultados: lo dice junto al buscador y «Borrar búsqueda» devuelve la lista', async ({ page }) => {
+  await login(page);
+  await page.locator('#tab-shuffle').click();
+  const panel = page.locator('#panel-shuffle');
+  const search = panel.locator('input[type=search]');
+  const rows = panel.locator('.picker li:not(.picker-group):visible');
+  const total = await rows.count();
+  expect(total).toBeGreaterThan(1);
+  const empty = panel.locator('.picker-empty-msg');
+  await expect(empty).toHaveAttribute('role', 'status');
+  await expect(empty).toBeEmpty();
+  await search.fill('zyzyzy');
+  await expect(rows).toHaveCount(0);
+  await expect(empty).toHaveText('No hay playlists que coincidan con «zyzyzy».');
+  // El aviso va justo debajo del buscador, antes que la lista (no abajo en el resumen).
+  const s = await search.boundingBox();
+  const e = await empty.boundingBox();
+  expect(e.y).toBeGreaterThan(s.y + s.height - 1);
+  expect(e.y - (s.y + s.height)).toBeLessThan(40);
+  const clear = panel.getByRole('button', { name: 'Borrar búsqueda' });
+  await expect(clear).toBeVisible();
+  await clear.click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(rows).toHaveCount(total);
+  await expect(empty).toBeEmpty();
+  await expect(clear).toBeHidden();
+  // Con coincidencias no hay aviso.
+  await search.fill('chill');
+  await expect(rows.first()).toBeVisible();
+  await expect(empty).toBeEmpty();
 });

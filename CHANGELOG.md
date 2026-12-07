@@ -4,6 +4,18 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 Shuffl se llamó Baraja hasta la v1.2.0, y hasta la v1.4.0 el repositorio y la dirección eran `new-spoti`. Las entradas anteriores se dejan como se escribieron.
 
+## [1.6.0] - 2026-12-07
+
+Rediseño de la interfaz, aportado por [@Brafit2001](https://github.com/Brafit2001) en el PR #42.
+
+### Cambiado
+
+- Lienzo neutro, una sola tipografía (Figtree, autoalojada), botones en píldora y el resultado presentado como una playlist. Nombre, logo y lima siguen siendo los de Shuffl.
+- El alta es un asistente paso a paso, con la demo como acción principal.
+- En el resultado, las canciones se quitan desde «Editar canciones» y se pueden recuperar; «Abrir en Spotify» y «Compartir» están en «Más acciones».
+- En Barajar, el destino se resume en una línea con «Cambiar destino».
+- «Tu resumen» pasa a ser «Tu top», con elección de formato.
+
 ## [1.5.0] - 2026-11-27
 
 Guía de instalación clara, elegir dónde barajar, borrado por tipos y más variedad en Descubre y Novedades.

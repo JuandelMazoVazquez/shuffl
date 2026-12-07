@@ -1,7 +1,7 @@
 // v1.3.2: caché y cuota, cada error con un mensaje humano y una acción, Diagnóstico (contador, prueba completa,
 // registro e informe), quitar canciones deslizando, tirar para rebarajar, mezclas por tiempo y red de seguridad.
 import { test, expect } from '@playwright/test';
-import { installMock, login, idle, pick, openPanel } from './helpers.mjs';
+import { installMock, login, idle, pick, openPanel, toConnect } from './helpers.mjs';
 import { makeTrack, albumImages, CLIENT_ID } from './mock.mjs';
 
 let state;
@@ -31,7 +31,7 @@ async function shuffleOnce(page, name) {
   await expect(resultMeta(page)).toBeVisible();
   await idle(page);
 }
-const backToForm = (page) => page.locator('#panel-shuffle .result').getByRole('button', { name: 'Volver', exact: true }).click();
+const backToForm = (page) => page.locator('#panel-shuffle .result').getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
 
 test.describe('caché y cuota', () => {
   test('una playlist que no ha cambiado no se vuelve a leer; si cambia (otro snapshot_id), sí', async ({ page }) => {
@@ -137,6 +137,7 @@ test.describe('errores: mensaje humano y una acción', () => {
   test('cuenta no añadida en el dashboard (403 al arrancar): explica User Management y deja reintentar', async ({ page }) => {
     state.failures.push({ match: /GET \/me$/, status: 403, body: { error: { status: 403, message: 'Check settings on developer.spotify.com/dashboard, the user may not be registered.' } } });
     await page.goto('/');
+    await toConnect(page);
     await page.locator('#client-id').fill(CLIENT_ID);
     await page.locator('#connect').click();
     await expect(page.locator('#boot-error .error')).toContainText('User Management');
@@ -168,12 +169,12 @@ test.describe('errores: mensaje humano y una acción', () => {
     await expect(page.locator('#summary-empty svg.empty-art')).toBeVisible();
   });
 
-  test('un fallo inesperado no deja la pantalla en blanco: aviso con «Diagnóstico» y queda en el registro', async ({ page }) => {
+  test('un fallo inesperado no deja la pantalla en blanco: aviso con «Si algo falla» y queda en el registro', async ({ page }) => {
     await login(page);
     await page.evaluate(() => { setTimeout(() => Promise.reject(new TypeError('x is undefined')), 0); });
     const toast = page.locator('#toast');
-    await expect(toast).toContainText('Algo ha fallado. Vuelve a intentarlo; si se repite, copia el informe en Más → Diagnóstico.');
-    await toast.getByRole('button', { name: 'Diagnóstico' }).click();
+    await expect(toast).toContainText('Algo ha fallado. Vuelve a intentarlo; si se repite, copia el informe en Más → Si algo falla.');
+    await toast.getByRole('button', { name: 'Si algo falla' }).click();
     await expect(page.locator('#panel-diag')).toBeVisible();
     await expect(page.locator('#error-log')).toContainText('bug');
   });
@@ -239,10 +240,11 @@ test.describe('más interactiva', () => {
     const rows = page.locator('#panel-shuffle .tracks .track');
     const first = await rows.nth(0).locator('.track-name').textContent();
     const second = await rows.nth(1).locator('.track-name').textContent();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await rows.nth(0).locator('.track-remove').click();
     await rows.nth(0).locator('.track-remove').click();
     await expect(resultMeta(page)).toContainText('78 canciones');
-    await expect(page.locator('#panel-shuffle .live')).toContainText('Guardado en Spotify.');
+    await expect(page.locator('#panel-shuffle #list-status .live')).toContainText('Guardado en Spotify.');
     await idle(page);
     expect(list.tracks).toHaveLength(78);
     expect(list.tracks.some((t) => t.name === first || t.name === second)).toBe(false);
@@ -252,15 +254,22 @@ test.describe('más interactiva', () => {
     expect(list.tracks.some((t) => t.name === first || t.name === second)).toBe(false);
   });
 
-  test('deslizar una fila a la izquierda la quita; en tu propia playlist no se puede', async ({ page }) => {
+  test('deslizar una fila a la izquierda la quita dentro de «Editar canciones» (fuera, no hace nada)', async ({ page }) => {
     await login(page);
     await shuffleOnce(page, 'Chill');
     const row = page.locator('#panel-shuffle .tracks .track').first();
     const box = await row.boundingBox();
     const y = box.y + box.height / 2;
-    await row.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: box.x + 300, clientY: y }] });
-    await row.dispatchEvent('touchmove', { touches: [{ identifier: 1, clientX: box.x + 150, clientY: y }] });
-    await row.dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: box.x + 150, clientY: y }] });
+    const swipe = async () => {
+      await row.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: box.x + 300, clientY: y }] });
+      await row.dispatchEvent('touchmove', { touches: [{ identifier: 1, clientX: box.x + 150, clientY: y }] });
+      await row.dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: box.x + 150, clientY: y }] });
+    };
+    await swipe();
+    await page.waitForTimeout(400);
+    await expect(resultMeta(page)).toContainText('80 canciones');
+    await page.locator('#panel-shuffle .edit-toggle').click();
+    await swipe();
     await expect(resultMeta(page)).toContainText('79 canciones');
   });
 
@@ -298,7 +307,7 @@ test.describe('más interactiva', () => {
     const [mix] = await page.evaluate(() => JSON.parse(localStorage.getItem('shuffl.mixes')));
     expect(mix).toMatchObject({ kind: 'time', minutes: 30, preset: 'run' });
     await page.locator('#tab-home').click();
-    await expect(page.locator('[data-mix]', { hasText: 'Mañanas' })).toContainText('🏃 Correr 30 min');
+    await expect(page.locator('[data-mix]', { hasText: 'Mañanas' })).toContainText('Correr 30 min');
     await page.locator('[data-mix]', { hasText: 'Mañanas' }).click();
     await expect(resultMeta(page)).toBeVisible();
     await idle(page);
@@ -319,11 +328,12 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await shuffleOnce(page, 'Chill');
     const [list] = byName('Chill · Shuffl');
     state.failures.push({ match: /PUT \/playlists\/new\d+\/items/, status: 500, body: {}, times: 3 });
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await page.locator('#panel-shuffle .tracks .track').first().locator('.track-remove').click();
     await expect(errorBox(page)).toContainText('Spotify no responde');
     expect(list.tracks).toHaveLength(80);
     await errorBox(page).getByRole('button', { name: 'Reintentar' }).click();
-    await expect(page.locator('#panel-shuffle .live')).toContainText('Guardado en Spotify.');
+    await expect(page.locator('#panel-shuffle #list-status .live')).toContainText('Guardado en Spotify.');
     expect(list.tracks).toHaveLength(79);
   });
 
@@ -332,6 +342,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await shuffleOnce(page, 'Chill');
     const [list] = byName('Chill · Shuffl');
     state.lists.delete(list.id);
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await page.locator('#panel-shuffle .tracks .track').first().locator('.track-remove').click();
     await expect(errorBox(page)).toContainText('ya no está en tu biblioteca');
     await backToForm(page);
@@ -347,6 +358,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
       await route.fallback();
     });
     const rows = page.locator('#panel-shuffle .tracks .track');
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await rows.nth(0).locator('.track-remove').click();
     await expect(page.locator('body')).toHaveClass(/busy/, { timeout: 3000 });
     await rows.nth(1).locator('.track-remove').click();
@@ -365,15 +377,17 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await idle(page);
     const rows = page.locator('#panel-forgotten .tracks .track');
     const first = await rows.first().locator('.track-name').textContent();
+    await page.locator('#panel-forgotten .edit-toggle').click();
     await rows.first().locator('.track-remove').click();
-    await expect(page.locator('#panel-forgotten .live')).toContainText('Guardado');
+    await expect(page.locator('#panel-forgotten #list-status .live')).toContainText('Guardado');
     await idle(page);
     await page.locator('#forgotten-again').click();
     await expect(resultMeta(page, 'forgotten')).toContainText('59 canciones');
     await idle(page);
     const second = await rows.first().locator('.track-name').textContent();
+    await page.locator('#panel-forgotten .edit-toggle').click();
     await rows.first().locator('.track-remove').click();
-    await expect(page.locator('#panel-forgotten .live')).toContainText('Guardado');
+    await expect(page.locator('#panel-forgotten #list-status .live')).toContainText('Guardado');
     await idle(page);
     await page.locator('#forgotten-again').click();
     await expect(resultMeta(page, 'forgotten')).toContainText('58 canciones');

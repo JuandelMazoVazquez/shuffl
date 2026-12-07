@@ -4,7 +4,7 @@
 // Partes sueltas: `npm run media -- screens gifs video images`.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createAppServer } from './serve.mjs';
 import { DARK, GLOW, withAlpha } from '../js/brand.js';
@@ -269,16 +269,20 @@ const PHONE_CSS = `
   .phone { position: relative; aspect-ratio: 390 / 844; border-radius: 46px; background: ${DARK.bg}; padding: 11px;
     box-shadow: 0 0 0 2px ${DARK.border}, 0 30px 80px ${withAlpha(DARK.bg, 0.55)}; }
   .phone img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 36px; }`;
+// Las mismas fuentes que la app, incrustadas: la página parte de about:blank y el servidor local no manda CORS.
+const fontUrl = (file) => `data:font/woff2;base64,${readFileSync(new URL(`../css/fonts/${file}`, import.meta.url)).toString('base64')}`;
+const FONTS_CSS = `@font-face { font-family: "Figtree"; font-weight: 300 900; src: url(${fontUrl('figtree.woff2')}) format("woff2"); }`;
 const BASE_CSS = `
+  ${FONTS_CSS}
   * { box-sizing: border-box; margin: 0; }
-  body { background: ${DARK.bg}; color: ${DARK.text}; font-family: system-ui, "Segoe UI", sans-serif; overflow: hidden; }
-  .name { font: 900 96px/1 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.03em; display: flex; align-items: center; gap: 22px; }
+  body { background: ${DARK.bg}; color: ${DARK.text}; font-family: "Figtree", system-ui, sans-serif; overflow: hidden; }
+  .name { font: 800 96px/1 "Figtree", sans-serif; letter-spacing: -.04em; display: flex; align-items: center; gap: 22px; }
   .name img { width: 92px; height: 92px; border-radius: 18%; }
-  .slogan { font: 900 44px/1.08 "Arial Black", "Helvetica Neue", sans-serif; letter-spacing: -.02em; }
+  .slogan { font: 800 44px/1.08 "Figtree", sans-serif; letter-spacing: -.03em; }
   .slogan b { color: ${DARK.lime}; }
   .sub { color: ${DARK.muted}; font-size: 24px; line-height: 1.35; }
-  .pill { display: inline-block; background: ${DARK.lime}; color: ${DARK.onLime}; font: 800 22px/1 ui-monospace, Consolas, monospace; padding: 12px 18px; border-radius: 999px; }
-  .url { font: 700 22px/1 ui-monospace, Consolas, monospace; color: ${DARK.muted}; }
+  .pill { display: inline-block; background: ${DARK.lime}; color: ${DARK.onLime}; font: 700 22px/1 "Figtree", sans-serif; padding: 12px 18px; border-radius: 999px; }
+  .url { font: 700 22px/1 "Figtree", sans-serif; color: ${DARK.muted}; }
   ${PHONE_CSS}`;
 
 /** «…por fin aleatorio de verdad»: el final del eslogan en lima. */
@@ -292,7 +296,7 @@ async function render(browser, base, { width, height, html, out, transparent = f
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
   const page = await context.newPage();
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><base href="${base}/"><style>${BASE_CSS}</style></head><body>${html}</body></html>`);
-  await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {}))));
+  await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]));
   await page.screenshot({ path: out, omitBackground: transparent });
   await context.close();
 }

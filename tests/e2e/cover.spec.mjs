@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMock, login, idle, pick, openPanel, moreOptions } from './helpers.mjs';
+import { installMock, login, idle, pick, openPanel, moreOptions, destOptions } from './helpers.mjs';
 
 let state;
 
@@ -45,8 +45,8 @@ test('barajar sube una portada JPEG de 640x640 y menos de 256 KB, y pone la desc
 
   expect(create.description.replace(/ · shuffl:cat=shuffle · shuffl:src=[a-f0-9]{10}.[a-f0-9]{6}$/, '')).toBe('Barajada con Shuffl (aleatorio uniforme; reprodúcela con el aleatorio de Spotify apagado). Origen: Chill');
 
-  // Volver a barajar reordena la misma playlist: su portada no cambia, así que no se vuelve a subir (una petición menos).
-  await page.getByRole('button', { name: 'Volver a barajar' }).click();
+  // Barajar otra vez reordena la misma playlist: su portada no cambia, así que no se vuelve a subir (una petición menos).
+  await page.getByRole('button', { name: 'Barajar otra vez' }).click();
   await idle(page);
   expect(state.images).toHaveLength(1);
 });
@@ -73,8 +73,9 @@ test('la portada se puede desactivar en Ajustes y no se sube al barajar la propi
   await openPanel(page, 'settings');
   await page.locator('#cover-toggle').check();
   await page.locator('#tab-shuffle').click();
-  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await moreOptions(page);
+  await destOptions(page);
   await page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).click();
   await page.locator('#panel-shuffle .btn.primary.big').click();
   await expect(page.locator('#result-meta:visible', { hasText: /^80 (canciones|songs) ·/ })).toBeVisible();
@@ -82,8 +83,10 @@ test('la portada se puede desactivar en Ajustes y no se sube al barajar la propi
   expect(state.images).toHaveLength(0);
 });
 
-test('«Tenerla siempre a mano» explica pines, destino fijo y accesos de Inicio', async ({ page }) => {
+test('«Encontrar tu playlist en Spotify» explica pines, destino fijo y accesos de Inicio', async ({ page }) => {
   await shuffleChill(page);
+  // «Cómo fijarla» va en «Más acciones» del resultado.
+  await page.locator('#panel-shuffle .more-actions').click();
   await page.locator('#open-pin-result').click();
   const panel = page.locator('#panel-pin');
   await expect(panel).toBeVisible();

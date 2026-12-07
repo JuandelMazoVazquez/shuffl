@@ -1,7 +1,7 @@
 // v1.5.0: elegir dónde barajar (nueva u original), borrado por categorías, variedad y Tus me gusta en Descubre y
 // Novedades, y la guía de instalación como página propia.
 import { test, expect } from '@playwright/test';
-import { installMock, login, idle, pick, openPanel, moreOptions, BASE } from './helpers.mjs';
+import { installMock, login, idle, pick, openPanel, moreOptions, BASE, destOptions } from './helpers.mjs';
 import { makeTrack } from './mock.mjs';
 
 let state;
@@ -12,20 +12,64 @@ const resultMeta = (page) => page.locator('#result-meta:visible');
 const reuse = (page) => page.locator('#sh-dest-reuse');
 const self = (page) => page.locator('#sh-dest-self');
 const why = (page) => page.locator('#dest-self-why');
-const back = (page, panel) => page.locator(`#panel-${panel} .result`).getByRole('button', { name: /^(Volver|Back)$/ }).click();
+const back = (page, panel) => page.locator(`#panel-${panel} .result`).getByRole('button', { name: /^(Volver a (la selección|las opciones)|Back to (your selection|the options))$/ }).click();
 
 // ---------- Dónde barajar ----------
 
-test('dónde barajar: a la vista sin abrir «Más opciones», «Crear una playlist nueva» por defecto', async ({ page }) => {
+test('dónde barajar: resumido en una línea junto a la acción, «Crear una playlist nueva» por defecto; «Cambiar destino» muestra las opciones', async ({ page }) => {
   await login(page);
   await expect(page.locator('#shuffle-more')).not.toHaveAttribute('open', '');
-  await expect(page.locator('#dest-box')).toBeVisible();
+  // La línea de la barra dice primero qué falta (sin nada elegido); después, el destino. El detalle sale con «Cambiar destino».
+  await expect(page.locator('#dest-summary')).toBeVisible();
+  await expect(page.locator('#dest-summary')).toHaveText('Elige al menos una playlist.');
+  await expect(page.locator('#picked-toggle')).toBeHidden();
+  await expect(page.locator('#dest-change')).toHaveText('Cambiar destino');
+  await expect(page.locator('#dest-box')).toBeHidden();
+  await destOptions(page);
+  await expect(page.locator('#dest-change')).toHaveAttribute('aria-expanded', 'true');
+  await expect(reuse(page)).toBeFocused();
   await expect(page.locator('#dest-box')).toContainText('Crear una playlist nueva');
   await expect(page.locator('#dest-box')).toContainText('Barajar mi playlist original');
   await expect(reuse(page)).toBeChecked();
   // Sin nada elegido, la original está desactivada pero dice por qué.
   await expect(self(page)).toBeDisabled();
   await expect(why(page)).toHaveText('Elige primero la playlist que quieres barajar.');
+});
+
+test('dónde barajar dice el nombre real y a cuál sustituye; la acción se ve sin bajar en el móvil', async ({ page }) => {
+  await login(page);
+  const label = page.locator('#dest-reuse-label');
+  const hint = page.locator('#dest-reuse-hint');
+  await expect(page.locator('#dest-summary')).toHaveText('Elige al menos una playlist.');
+  await pick(page, 'shuffle', 'Rock');
+  await expect(label).toHaveText('Crear «Rock · Shuffl»');
+  await expect(page.locator('#dest-summary')).toHaveText('Se creará «Rock · Shuffl»');
+  await expect(page.locator('#shuffle-go')).toHaveText('Barajar');
+  await expect(hint).toContainText('Si ya tienes otra baraja de Shuffl');
+  await expect(page.locator('#dest-self-hint')).toContainText('Solo cambia el orden de «Rock»');
+  // La barra de acción, con el resumen y el botón, a la vista encima de las pestañas sin hacer scroll.
+  // Lo elegido, junto a «Origen»: «1 elegida», y el total para el lector y al abrirlo.
+  await expect(page.locator('#selection-info')).toHaveText('1 elegida');
+  await expect(page.locator('#picked-toggle')).toHaveAttribute('aria-label', '1 elegida: ver la lista (120 canciones)');
+  const vh = page.viewportSize().height;
+  const tabs = await page.locator('nav.tabs').boundingBox();
+  const go = await page.locator('#shuffle-go').boundingBox();
+  expect(go.y + go.height).toBeLessThanOrEqual(tabs.y);
+  expect(go.y).toBeGreaterThan(0);
+  expect(go.height).toBeGreaterThanOrEqual(48);
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(vh + 1);
+  await page.locator('label[for="sh-kind-time"]').click();
+  await expect(page.locator('#shuffle-go')).toHaveText('Barajar 45 min');
+  await expect(label).toHaveText('Crear «Gym 45 min · Shuffl»');
+  // La barra fija refleja el modo y la cantidad (en el botón) y el destino (en su línea).
+  await expect(page.locator('#dest-summary')).toHaveText('Se creará «Gym 45 min · Shuffl»');
+  await page.locator('label[for="sh-kind-songs"]').click();
+  await page.locator('#shuffle-go').click();
+  await expect(page.locator('#result-meta:visible')).toBeVisible();
+  await idle(page);
+  await back(page, 'shuffle');
+  // Después de barajar, la siguiente sustituye a la que acabas de crear (sin leer otra vez la biblioteca).
+  await expect(hint).toContainText('Sustituye a tu baraja anterior, «Rock · Shuffl»');
 });
 
 test('cada motivo de no poder barajar la original se explica en una línea; con una playlist tuya se puede', async ({ page }) => {
@@ -68,6 +112,7 @@ test('cada motivo de no poder barajar la original se explica en una línea; con 
   // Pulsar la desactivada no hace nada raro: sigue marcada la nueva.
   await pick(page, 'shuffle', 'Compartida');
   await pick(page, 'shuffle', 'Tus me gusta');
+  await destOptions(page);
   await page.locator('label[for="sh-dest-self"]').click({ force: true });
   await expect(reuse(page)).toBeChecked();
 });
@@ -87,6 +132,7 @@ test('barajar la original: confirmación solo la primera vez, Deshacer y nunca b
 
   const before = state.lists.get('pl_rock').tracks.map((t) => t.uri);
   await pick(page, 'shuffle', 'Rock');
+  await destOptions(page);
   await page.locator('label[for="sh-dest-self"]').click();
   await page.locator('#shuffle-go').click();
   await expect(page.locator('#result-playlist:visible')).toHaveText('Rock');
@@ -113,6 +159,7 @@ test('desde «Barajar otra vez» de Inicio barajar la original pregunta siempre;
   page.on('dialog', (d) => dialogs.push(d.message()));
   await login(page);
   await pick(page, 'shuffle', 'Rock');
+  await destOptions(page);
   await page.locator('label[for="sh-dest-self"]').click();
   await page.locator('#shuffle-go').click();
   await expect(page.locator('#result-playlist:visible')).toHaveText('Rock');
@@ -139,6 +186,7 @@ test('desde «Barajar otra vez» de Inicio barajar la original pregunta siempre;
 test('la última elección se recuerda; si ahora no se puede, se crea una nueva y vuelve cuando se pueda', async ({ page }) => {
   await login(page);
   await pick(page, 'shuffle', 'Rock');
+  await destOptions(page);
   await page.locator('label[for="sh-dest-self"]').click();
   await page.reload();
   await expect(page.locator('#tab-home')).toBeVisible();
@@ -147,6 +195,10 @@ test('la última elección se recuerda; si ahora no se puede, se crea una nueva 
   await expect(self(page)).toBeChecked();
   await pick(page, 'shuffle', 'Rock');
   await expect(reuse(page)).toBeChecked();
+  // Con el destino plegado, el motivo se ve en la línea del destino; al abrirlo, junto a la opción.
+  await expect(page.locator('#dest-note')).toBeVisible();
+  await expect(page.locator('#dest-note')).toContainText((await why(page).textContent()).trim());
+  await destOptions(page);
   await expect(why(page)).toBeVisible();
   await pick(page, 'shuffle', 'Rock');
   await expect(self(page)).toBeChecked();
@@ -284,7 +336,10 @@ test('si no hay artistas distintos suficientes lo explica en vez de rellenar con
   await openPanel(page, 'new');
   await page.locator('#new-go').click();
   await expect(resultMeta(page)).toContainText('9 canciones');
-  await expect(page.locator('#panel-new .note')).toContainText('con un máximo de 3 por artista');
+  // Aviso breve (dos líneas como mucho) junto a la acción de añadir: cuántas y el máximo, y cómo cambiarlo.
+  const note = page.locator('#panel-new #new-short-note');
+  await expect(note).toContainText('9 canciones · máximo 3 por artista');
+  await expect(note.getByRole('button', { name: 'Cambiar el máximo por artista' })).toBeVisible();
   await idle(page);
   expect(Math.max(...perArtistCounts(byName('Novedades · Shuffl')[0]))).toBe(3);
   await back(page, 'new');
@@ -323,8 +378,13 @@ test('Tus me gusta como base en Novedades y Descubre («Como mi playlist…»), 
 test('asistente: en la app instalada el paso 1 sale hecho y sin el aviso del navegador', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   await page.goto('/');
-  await expect(page.locator('#setup-installed')).toBeVisible();
+  await page.locator('#setup-start').click();
+  // Ya instalada: el asistente empieza en el paso 2 con el 1 marcado como hecho.
+  await expect(page.locator('#setup-count')).toHaveText('Paso 2 de 3');
   await expect(page.locator('#setup-setupInstall')).toHaveClass(/done/);
+  await expect(page.locator('#setup-setupInstall')).toContainText('Hecho');
+  await page.locator('#setup-back').click();
+  await expect(page.locator('#setup-installed')).toBeVisible();
   await expect(page.locator('#setup-warn')).toHaveCount(0);
 });
 
@@ -338,7 +398,12 @@ for (const [path, lang, other, cta] of [['guia/', 'es', 'guide/', 'Abrir Shuffl'
     for (const field of ['App name', 'App description', 'Website', 'Redirect URIs', 'Which API/SDKs are you planning to use?', 'Web API', 'Settings']) {
       await expect(page.locator('.guide-steps')).toContainText(field);
     }
-    await expect(page.locator('#redirect-uri')).toHaveValue('https://juandelmazovazquez.github.io/shuffl/');
+    await expect(page.locator('#redirect-uri')).toHaveText('https://juandelmazovazquez.github.io/shuffl/');
+    // En el móvil la dirección se parte por sus barras y puntos, nunca a mitad de palabra.
+    expect(await page.locator('#redirect-uri').evaluate((el) => [...el.childNodes].filter((n) => n.nodeType === 3).every((n) => {
+      const r = document.createRange(); r.selectNodeContents(n);
+      return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size === 1;
+    }))).toBe(true);
     for (const a of await page.locator('a[href^="http"]').all()) {
       await expect(a).toHaveAttribute('target', '_blank');
       await expect(a).toHaveAttribute('rel', 'noopener noreferrer');

@@ -116,6 +116,31 @@ test('Novedades sin artistas: estado vacío que dice qué hacer', async ({ page 
   await page.locator('#new-go').click();
   await expect(page.locator('#new-empty')).toContainText('No hay artistas de los que tirar');
   expect(byName('Novedades · Shuffl')).toHaveLength(0);
+  // Sin artistas, más días no sirve: la salida es elegir otros de partida, que vuelve al formulario.
+  await expect(page.locator('#new-wider')).toHaveCount(0);
+  await page.locator('#new-change-seed').click();
+  await expect(page.locator('#new-empty')).toBeHidden();
+  await expect(page.locator('#new-go')).toBeVisible();
+  await expect(page.locator('#new-style input:focus')).toHaveCount(1);
+});
+
+test('Novedades sin nada en 30 días: salidas con nombre, y «Buscar en los últimos 90 días» las encuentra', async ({ page }) => {
+  for (const k of Object.keys(state.releases)) delete state.releases[k];
+  seedReleases(3, { offset: 60 });
+  await login(page);
+  await openPanel(page, 'new');
+  await page.locator('#new-go').click();
+  await expect(page.locator('#new-empty')).toContainText('Nada nuevo en 30 días');
+  await expect(page.locator('#new-empty')).not.toContainText('otra base');
+  await expect(page.locator('#new-change-seed')).toHaveText('Elegir otros artistas de partida');
+  await expect(page.locator('#new-wider')).toHaveText('Buscar en los últimos 90 días');
+  expect(byName('Novedades · Shuffl')).toHaveLength(0);
+  await page.locator('#new-wider').click();
+  await expect(resultMeta(page)).toContainText(/\d+ canciones/);
+  await expect(page.locator('#new-days-90')).toBeChecked();
+  const [list] = byName('Novedades · Shuffl');
+  expect(list.tracks.length).toBeGreaterThan(0);
+  expect(list.tracks.every((tr) => tr.album.id.startsWith('rel_art'))).toBe(true);
 });
 
 test('Descubre: canciones de los álbumes que escuchas, sin las que ya tienes ni las escuchadas', async ({ page }) => {
@@ -141,7 +166,7 @@ test('el índice de tu biblioteca se guarda y no se vuelve a leer si las playlis
   await expect(resultMeta(page)).toBeVisible();
   await idle(page);
   const reads = state.itemRequests.filter((id) => id === 'pl_rock').length;
-  await page.locator('#panel-new .result').getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.locator('#panel-new .result').getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.locator('#new-go').click();
   await expect(resultMeta(page)).toBeVisible();
   await idle(page);
@@ -154,7 +179,7 @@ test('Olvidadas: Me gusta de hace más de 2 años; con 5 años, estado vacío', 
   await page.locator('#forgotten-go').click();
   await expect(resultMeta(page)).toContainText('60 canciones');
   await idle(page);
-  await page.locator('#panel-forgotten .result').getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.locator('#panel-forgotten .result').getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.locator('#forgotten-more > summary').click();
   await page.locator('label[for="forgotten-years-5"]').click();
   await page.locator('#forgotten-go').click();
@@ -168,12 +193,56 @@ test('Tu resumen: tarjeta vertical y cuadrada, logo de Spotify y «Mi top · Shu
   await expect(page.locator('#summary-preview')).toBeVisible();
   expect(await page.locator('#summary-preview').evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1920]);
   await expect(page.locator('#summary-out .spotify-attrib')).toBeVisible();
+  // Ya creado, el único principal es «Compartir imagen»; «Actualizar tu top» solo sale al cambiar de periodo (sin peticiones solas).
+  await expect(page.locator('#summary-go')).toBeHidden();
+  await expect(page.locator('#panel-summary .btn.primary:visible')).toHaveCount(1);
+  await expect(page.locator('#summary-heading')).toBeFocused();
+  await expect(page.locator('#summary-share')).toHaveText('Compartir imagen');
   await shot(page, 'docs/capturas/26-tu-resumen.png');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#summary-share-square').click()]);
+  const [story] = await Promise.all([page.waitForEvent('download'), page.locator('#summary-share').click()]);
+  expect(story.suggestedFilename()).toMatch(/^shuffl-resumen-\d{4}-\d{2}-\d{2}\.png$/);
+  // Imagen cuadrada: la vista previa cambia de formato y se comparte la cuadrada.
+  await page.locator('label[for="summary-format-square"]').click();
+  await expect.poll(() => page.locator('#summary-preview').evaluate((img) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1080]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#summary-share').click()]);
   expect(download.suggestedFilename()).toMatch(/^shuffl-resumen-cuadrado-\d{4}-\d{2}-\d{2}\.png$/);
   await page.locator('#summary-playlist').click();
   await idle(page);
   expect(byName('Mi top · Shuffl')[0].tracks).toHaveLength(30);
+});
+
+test('Tu resumen: al cambiar de periodo no se comparte la tarjeta vieja; «Actualizar tu top» la rehace y volver al anterior no pide nada', async ({ page }) => {
+  await login(page);
+  await openPanel(page, 'summary');
+  await page.locator('#summary-go').click();
+  await expect(page.locator('#summary-preview')).toBeVisible();
+  await idle(page);
+  await expect(page.locator('#summary-heading')).toContainText('4 semanas');
+  await expect(page.locator('#summary-share')).toBeEnabled();
+  const before = state.apiCalls.length;
+  // Otro periodo: la tarjeta (de 4 semanas) no se puede compartir ni convertir en playlist hasta actualizar.
+  await page.locator('label[for="summary-range-medium_term"]').click();
+  await expect(page.locator('#summary-stale')).toBeVisible();
+  await expect(page.locator('#summary-stale')).toContainText('4 semanas');
+  await expect(page.locator('#summary-share')).toBeDisabled();
+  await expect(page.locator('#summary-playlist')).toBeDisabled();
+  await expect(page.locator('#summary-go')).toHaveText('Actualizar tu top');
+  await expect(page.locator('#summary-go')).toHaveClass(/primary/);
+  expect(state.apiCalls.length).toBe(before);
+  await page.locator('#summary-go').click();
+  await idle(page);
+  await expect(page.locator('#summary-stale')).toBeHidden();
+  await expect(page.locator('#summary-heading')).toContainText('6 meses');
+  await expect(page.locator('#summary-heading')).toBeFocused();
+  await expect(page.locator('#summary-share')).toBeEnabled();
+  await expect(page.locator('#summary-playlist')).toBeEnabled();
+  // Volver a 4 semanas enseña la tarjeta que ya estaba hecha, sin pedir nada a Spotify.
+  const after = state.apiCalls.length;
+  await page.locator('label[for="summary-range-short_term"]').click();
+  await expect(page.locator('#summary-heading')).toContainText('4 semanas');
+  await expect(page.locator('#summary-share')).toBeEnabled();
+  await expect(page.locator('#summary-go')).toBeHidden();
+  expect(state.apiCalls.length).toBe(after);
 });
 
 test('«Tal día como hoy» y «Por álbumes» ya no existen', async ({ page }) => {

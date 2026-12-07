@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMock, login, idle, pick, shot, openPanel, moreOptions } from './helpers.mjs';
+import { installMock, login, idle, pick, shot, openPanel, moreOptions, destOptions } from './helpers.mjs';
 
 let state;
 
@@ -27,6 +27,7 @@ test('filtros: contador en vivo, barajado solo del subconjunto y la propia playl
   await moreOptions(page);
   await page.locator('#f-explicit').selectOption('none');
   await expect(page.locator('#filter-count')).toHaveText('64 de 120 canciones pasan los filtros.');
+  await destOptions(page);
   await expect(page.locator('#panel-shuffle label.choice', { hasText: 'Barajar mi playlist original' }).locator('input')).toBeDisabled();
   await shot(page, 'docs/capturas/10-filtros.png', { fullPage: true });
 
@@ -56,8 +57,13 @@ test('toda la biblioteca: resumen, salta las de otros y no se lee a sí misma', 
   const requested = [];
   page.on('request', (r) => requested.push(r.url()));
   await page.locator('#select-library').click();
-  await expect(page.locator('#selection-info')).toContainText('4 playlists · 268 canciones');
-  await expect(page.locator('#selection-info')).toContainText('Se saltan 1 playlists de otras personas');
+  // Junto a «Origen», «4 elegidas»; al abrirlo, el total y la lista.
+  await expect(page.locator('#selection-info')).toHaveText('4 elegidas');
+  await page.locator('#picked-toggle').click();
+  await expect(page.locator('#picked-total')).toBeVisible();
+  await expect(page.locator('#picked-total')).toHaveText('4 playlists · 268 canciones');
+  await expect(page.locator('#picked-list li')).toHaveCount(4);
+  await expect(page.locator('#library-skipped')).toContainText('Se saltan 1 playlists de otras personas');
   await page.locator('#shuffle-go').click();
   await expect(page.locator('#panel-shuffle .result-kicker')).toContainText('Listo');
   await idle(page);
@@ -66,9 +72,9 @@ test('toda la biblioteca: resumen, salta las de otros y no se lee a sí misma', 
   expect(created().tracks).toHaveLength(unique.size);
   expect(requested.some((u) => u.includes('pl_top'))).toBe(false);
 
-  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: /^Volver a (la selección|las opciones)$/ }).click();
   await page.locator('#select-library').click();
-  await expect(page.locator('#selection-info')).toContainText('4 playlists');
+  await expect(page.locator('#selection-info')).toHaveText('4 elegidas');
 });
 
 test('mezclas guardadas: guardar con filtros, reutilizar desde Inicio, editar, borrar y que persistan', async ({ page }) => {
@@ -95,6 +101,12 @@ test('mezclas guardadas: guardar con filtros, reutilizar desde Inicio, editar, b
   expect(created().name).toBe('Coche · Shuffl');
 
   await page.locator('#tab-home').click();
+  // v1.6: editar y borrar van en «⋯», un popover que se abre con su botón y se cierra con Esc.
+  await page.getByRole('button', { name: 'Más acciones de Coche' }).click();
+  await expect(page.getByRole('button', { name: 'Editar mezcla Coche' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Editar mezcla Coche' })).toBeHidden();
+  await page.getByRole('button', { name: 'Más acciones de Coche' }).click();
   await page.getByRole('button', { name: 'Editar mezcla Coche' }).click();
   await expect(page.locator('#f-yearFrom')).toHaveValue('2000');
   await expect(page.locator('#save-mix')).toHaveText('Guardar cambios en «Coche»');
@@ -112,6 +124,7 @@ test('mezclas guardadas: guardar con filtros, reutilizar desde Inicio, editar, b
 
   await page.locator('#tab-home').click();
   await expect(page.locator('[data-mix]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Más acciones de Gym' }).click();
   await page.getByRole('button', { name: 'Borrar mezcla Gym' }).click();
   await expect(page.locator('[data-mix]')).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shuffl.mixes')))).toEqual([]);

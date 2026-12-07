@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Setup guide · Shuffl</title>
   <meta name="description" content="How to install Shuffl and connect it to your Spotify in 3 steps, without signing in twice.">
-  <meta name="theme-color" content="#0B0B0B" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5F5F0" media="(prefers-color-scheme: light)">
   <meta name="color-scheme" content="dark light">
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Shuffl">
@@ -17,6 +17,7 @@
   <link rel="alternate" hreflang="es" href="https://juandelmazovazquez.github.io/shuffl/guia/">
   <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <link rel="preload" href="../css/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/styles.css">
   <link rel="stylesheet" href="../css/guide.css">
 </head>
@@ -28,54 +29,91 @@
   <main class="guide">
     <h1 class="guide-title">Setup guide</h1>
     <p class="lead">Three steps, about 5 minutes, only once. Do them in this order so you do not have to sign in twice.</p>
-    <p class="muted small">The account that creates the app in Spotify for Developers needs Spotify Premium: it is a Spotify rule for apps in Development Mode. Just want to look around? <a href="../?demo=1">Try the demo</a>, no account needed.</p>
+
+    <section class="guide-before" aria-labelledby="before">
+      <h2 id="before">Before you start</h2>
+      <ul class="setup-list">
+        <li><strong>Spotify Premium</strong> on the account that creates the app in Spotify for Developers: it is a Spotify rule for personal-use apps like the one you are about to create.</li>
+        <li><strong>Up to 5 people</strong> per app. For someone else to use it with their account, add them on your app’s page, in “User Management”, with their name and email.</li>
+        <li>Just want to look around? <a href="../?demo=1">Try the demo</a>, no account needed.</li>
+      </ul>
+    </section>
+
+    <nav class="guide-toc" aria-labelledby="contents">
+      <h2 id="contents">In this guide</h2>
+      <ol>
+        <li><a href="#step-1">Install Shuffl on your phone</a></li>
+        <li><a href="#step-2">Create your app in Spotify for Developers</a></li>
+        <li><a href="#step-3">Paste the Client ID and connect</a></li>
+        <li><a href="#if-something-fails">If something fails</a></li>
+      </ol>
+    </nav>
 
     <ol class="steps guide-steps">
       <li class="step" id="step-1">
+        <p class="step-kicker">Step 1 of 3</p>
         <h2 class="step-title">Install Shuffl on your phone</h2>
         <p>Open <a href="../">juandelmazovazquez.github.io/shuffl</a> on your phone:</p>
         <ul class="setup-list">
           <li><strong>iPhone:</strong> open the app (the link above) in Safari, tap Share and choose “Add to Home Screen”.</li>
           <li><strong>Android:</strong> open the app (the link above) in Chrome, tap the ⋮ menu and choose “Install app”.</li>
-          <li><strong>Computer:</strong> on a computer you do not need to: carry on in the browser.</li>
+          <li><strong>Computer:</strong> you do not need to install it: carry on right here, in the browser.</li>
         </ul>
         <p class="setup-warn">Do not sign in in the browser yet. On iPhone, Safari and the installed app keep their data separately, so you would have to connect twice. Install it and carry on from the installed app.</p>
       </li>
 
       <li class="step" id="step-2">
+        <p class="step-kicker">Step 2 of 3</p>
         <h2 class="step-title">From the installed app, create your app in Spotify for Developers</h2>
-        <ol class="setup-list">
-          <li>Open Spotify for Developers and sign in with your Spotify account.
-            <a class="btn" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Open Spotify for Developers</a></li>
-          <li>Tap “Create app” and fill in the form:
-            <ul class="fields">
-              <li><strong class="field-name">App name</strong> “Shuffl” or any name you like.</li>
-              <li><strong class="field-name">App description</strong> any text, for example “Shuffle my playlists”.</li>
-              <li><strong class="field-name">Website</strong> optional, you can leave it empty.</li>
-              <li><strong class="field-name">Redirect URIs</strong> paste exactly this address (with the trailing slash) and tap “Add”.
-                <span class="copybox"><input class="text mono" type="text" readonly value="https://juandelmazovazquez.github.io/shuffl/" aria-label="Redirect URI" id="redirect-uri"><button class="btn" type="button" data-copy="redirect-uri">Copy</button></span></li>
-              <li><strong class="field-name">Which API/SDKs are you planning to use?</strong> tick “Web API”.</li>
-              <li>Tick the box to accept Spotify’s terms and tap “Save”.</li>
-            </ul>
+        <ol class="substeps">
+          <li class="substep">
+            <h3 class="substep-title"><span class="substep-num" aria-hidden="true">1</span>Open Spotify for Developers</h3>
+            <p>Sign in with your Spotify account.</p>
+            <a class="btn" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Open Spotify for Developers</a>
           </li>
-          <li>Spotify takes you to your app’s page and the Client ID is right there (32 letters and numbers): copy it. You do not need to open Settings.</li>
+          <li class="substep">
+            <h3 class="substep-title"><span class="substep-num" aria-hidden="true">2</span>Fill in the form</h3>
+            <p>Tap “Create app”. Name and description can be anything; these three fields, exactly like this:</p>
+            <dl class="fields" aria-label="Spotify form fields">
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">Redirect URIs</span></dt>
+                <dd><span class="copybox field-box" role="group" aria-label="Redirect URI"><code class="copy-value" id="redirect-uri" translate="no">https://<wbr>juandelmazovazquez.<wbr>github.<wbr>io/<wbr>shuffl/</code><button class="btn small field-copy" type="button" data-copy="redirect-uri" aria-label="Copy “Redirect URIs”">Copy</button></span><span class="field-note">with the trailing slash; then tap “Add”</span></dd></div>
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">Which API/SDKs are you planning to use?</span></dt>
+                <dd><span class="field-value"><span class="field-text">Tick “Web API”</span></span></dd></div>
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">Terms</span></dt>
+                <dd><span class="field-value"><span class="field-text">Tick the box and tap “Save”</span></span></dd></div>
+            </dl>
+            <details class="more fields-more">
+              <summary><span class="sum-text">See all fields (name, description and website)</span></summary>
+              <dl class="fields">
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">App name</span></dt>
+                <dd><span class="field-value"><span class="field-text" id="app-name" translate="no">Shuffl</span><button class="btn small field-copy" type="button" data-copy="app-name" aria-label="Copy “App name”">Copy</button></span><span class="field-note">or any name you like</span></dd></div>
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">App description</span></dt>
+                <dd><span class="field-value"><span class="field-text" id="app-description" translate="no">Shuffle my playlists</span><button class="btn small field-copy" type="button" data-copy="app-description" aria-label="Copy “App description”">Copy</button></span><span class="field-note">any text works</span></dd></div>
+              <div class="field"><dt><span class="field-name" lang="en" translate="no">Website</span></dt>
+                <dd><span class="field-value"><span class="field-text">Leave it empty</span></span></dd></div>
+              </dl>
+            </details>
+          </li>
+          <li class="substep">
+            <h3 class="substep-title"><span class="substep-num" aria-hidden="true">3</span>Copy the Client ID</h3>
+            <p>Spotify takes you to your app’s page and the Client ID is right there (32 letters and numbers): copy it. You do not need to open Settings.</p>
+          </li>
         </ol>
       </li>
 
       <li class="step" id="step-3">
+        <p class="step-kicker">Step 3 of 3</p>
         <h2 class="step-title">Paste the Client ID in the installed app and connect</h2>
-        <p>Go back to Shuffl, paste the Client ID and tap “Connect to Spotify”. Spotify asks for permission once and you come back to the app.</p>
+        <p>Go back to Shuffl and tap “Set up with my Spotify” (or “I already have my Client ID” if you are already on the last step). Paste the Client ID and tap “Connect to Spotify”. Spotify asks for permission once and you come back to the app.</p>
       </li>
     </ol>
 
-    <p class="muted small">Will someone else use your app with their own account? On your app’s page in Spotify, open “User Management” and add their name and email (up to 5 people).</p>
-
-    <h2>If something fails</h2>
+    <h2 id="if-something-fails">If something fails</h2>
     <ul class="setup-list">
       <li>“Invalid redirect URI” when connecting: the Redirect URI in your Spotify app is not identical to the one above (including the trailing slash). Copy it with the button. To change it later: your app’s page → Settings → Edit.</li>
       <li>Error 403 when loading your playlists: your email is not in “User Management” (it must be your Spotify account email).</li>
       <li>Error 403 on everything: the account that owns the app needs Spotify Premium.</li>
-      <li>“Invalid client”: the Client ID is not your app’s (it has 32 characters).</li>
+      <li>“Invalid client”: the Client ID is not your app’s. It is 32 letters and numbers; copy all of it from your app’s page.</li>
     </ul>
 
     <p class="guide-cta"><a class="btn primary big" href="../">Open Shuffl</a></p>
