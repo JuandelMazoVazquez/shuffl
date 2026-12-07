@@ -5,7 +5,7 @@
 
 /**
  * Tema oscuro (por defecto). Cada clave es una variable de css/styles.css: `surface2` → `--surface-2`.
- * Neutros al estilo de un reproductor de música (v1.7): lienzo #121212, superficies que suben por relleno (no por borde
+ * Neutros al estilo de un reproductor de música (v1.6): lienzo #121212, superficies que suben por relleno (no por borde
  * ni sombra) y el texto secundario gris. La lima sigue siendo el acento de Shuffl.
  */
 export const DARK = Object.freeze({
@@ -30,7 +30,7 @@ export const DARK = Object.freeze({
 });
 
 /**
- * Tema claro (v1.7): lienzo hueso, superficies blancas y grises cálidos sin bordes de tinta; la lima como relleno del
+ * Tema claro (v1.6): lienzo hueso, superficies blancas y grises cálidos sin bordes de tinta; la lima como relleno del
  * botón principal (con contorno --control para que no se pierda sobre el claro) y el verde oscuro para el texto, los
  * controles pequeños y los enlaces. La lima nunca es texto sobre claro.
  */
@@ -59,7 +59,7 @@ export const LIGHT = Object.freeze({
 export const GLOW = '#1D2A06';
 
 /**
- * Tipografía (v1.7): una sola familia, Figtree, autoalojada como en css/styles.css, para lo que se dibuja en canvas
+ * Tipografía (v1.6): una sola familia, Figtree, autoalojada como en css/styles.css, para lo que se dibuja en canvas
  * (portadas y «Tu resumen»). Las de detrás quedan por si la fuente no llega a cargar.
  */
 export const FONT = '"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

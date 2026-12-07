@@ -37,7 +37,7 @@ test('Más en tres grupos por uso: herramientas primero, la prueba en una fila d
     ['card-proof'],
     ['card-pin', 'card-undo', 'card-settings', 'card-diag'],
   ]);
-  // Ronda 6: Deshacer tiene entrada propia (antes solo estaba dentro de Ajustes) y lleva a su apartado.
+  // Deshacer tiene entrada propia (antes solo estaba dentro de Ajustes) y lleva a su apartado.
   await page.locator('#card-undo').click();
   await expect(page.locator('#panel-settings')).toBeVisible();
   await expect(page.locator('#settings-undo')).toBeFocused();

@@ -139,7 +139,7 @@ test('asistente de alta: elegir camino, un paso a la vista con su progreso, copi
   expect(name.y).toBeGreaterThanOrEqual(tag.y + tag.height - 1);
   await page.locator('#setup-next').click();
   await expect(count).toHaveText('Paso 2 de 3');
-  // Ronda 6: pasar «Instalar» desde el navegador no lo hace: queda omitido, no hecho.
+  // Pasar «Instalar» desde el navegador no lo hace: queda omitido, no hecho.
   await expect(steps.nth(0)).not.toHaveClass(/done/);
   await expect(steps.nth(0)).toContainText('Omitido');
   await expect(page.locator('#setup-panel-setupInstall')).toBeHidden();

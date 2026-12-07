@@ -393,14 +393,14 @@ test('tras barajar, el foco va al nombre de la playlist y se anuncia; «Volver a
   await expect(page.locator('#sr-announce')).toContainText('120 canciones');
   // Lista parcial: las primeras 12 y «Ver 108 canciones más», que pinta todas (ya están en memoria: sin peticiones) y
   // lleva el foco a la primera nueva.
-  await expect(page.locator('#result-tracks .track:visible')).toHaveCount(12);
+  await expect(page.locator('.result-tracks .track:visible')).toHaveCount(12);
   await expect(page.locator('#show-all-tracks')).toHaveText('Ver 108 canciones más');
   await page.locator('#show-all-tracks').click();
-  await expect(page.locator('#result-tracks .track:visible')).toHaveCount(120);
+  await expect(page.locator('.result-tracks .track:visible')).toHaveCount(120);
   await expect(page.locator('#show-all-tracks')).toBeHidden();
-  await expect(page.locator('#result-tracks .track').nth(12)).toBeFocused();
+  await expect(page.locator('.result-tracks .track').nth(12)).toBeFocused();
   // El regreso está arriba, el primero del resultado, y el foco no se queda en body.
-  await page.locator('#result-back').click();
+  await page.locator('.result-back').click();
   await expect(page.locator('#panel-shuffle .tool-title:visible').first()).toBeFocused();
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
 });
@@ -411,11 +411,11 @@ test('quitar una canción del resultado se puede deshacer y vuelve a guardarse',
   await page.locator('#shuffle-go').click();
   await idle(page);
   const created = [...state.lists.values()].find((l) => l.name === 'Rock · Shuffl');
-  const first = page.locator('#result-tracks .track').first();
+  const first = page.locator('.result-tracks .track').first();
   const name = await first.locator('.track-name').textContent();
   // La × solo existe dentro de «Editar canciones» (igual en el móvil y en el escritorio).
   await expect(first.locator('.track-remove')).toBeHidden();
-  await page.locator('#panel-shuffle #edit-tracks').click();
+  await page.locator('#panel-shuffle .edit-toggle').click();
   await first.locator('.track-remove').click();
   // Mientras se edita en el móvil, lo quitado y Deshacer van en la barra fija de la edición (no se repiten en la lista).
   await expect(page.locator('#edit-dock-text')).toHaveText('Editando · 1 quitada');
@@ -429,7 +429,7 @@ test('quitar una canción del resultado se puede deshacer y vuelve a guardarse',
   await expect(page.locator('#removed-bar')).toBeVisible();
   await expect(page.locator('#removed-msg')).toContainText(name);
   await page.locator('#undo-remove').click();
-  await expect(page.locator('#result-tracks .track').first().locator('.track-name')).toHaveText(name);
+  await expect(page.locator('.result-tracks .track').first().locator('.track-name')).toHaveText(name);
   await expect(page.locator('#removed-bar')).toBeHidden();
   await expect.poll(() => created.tracks.length, { timeout: 10000 }).toBe(120);
   expect(created.tracks[0].name).toBe(name);

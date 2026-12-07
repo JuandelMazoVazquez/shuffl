@@ -1,4 +1,4 @@
-// v1.6, ronda 4: usabilidad de Barajar, del resultado, de Tu top y de la prueba en el móvil (390×844). Las medidas van
+// v1.6: usabilidad de Barajar, del resultado, de Tu top y de la prueba en el móvil (390×844). Las medidas van
 // en la demo (la franja ocupa sitio: es el caso más justo) y sin ninguna petición a Spotify.
 import { test, expect } from '@playwright/test';
 import { idle, pick, openPanel, installMock, login, destOptions } from './helpers.mjs';
@@ -44,7 +44,7 @@ test('Barajar 390×844: con una playlist elegida se ven al menos 4 filas enteras
   await page.locator('#sh-preset-gym').click();
   await expect(page.locator('#shuffle-go')).toHaveText('Barajar 45 min');
   expect(await fullyVisible(page, '#panel-shuffle input[type=search]')).toBe(1);
-  // Ronda 5: con un ejemplo elegido se ven al menos 3 playlists enteras (antes, 1).
+  // Con un ejemplo elegido se ven al menos 3 playlists enteras (antes, 1).
   expect(await fullyVisible(page, '#panel-shuffle label.row')).toBeGreaterThanOrEqual(3);
   // Los ejemplos, en una sola fila de 44-48 px que se desliza; la marca ✓ no pisa el texto.
   const presets = await page.locator('#panel-shuffle .preset').evaluateAll((l) => l.map((e) => {
@@ -168,7 +168,7 @@ test('resultado 390×844: 3 canciones enteras a la vista y una barra de acciones
   expect(tools.every((x) => x.w === 44 && x.h === 44 && x.title === x.name)).toBe(true);
   expect(tools.every((x) => Math.abs(x.mid - Math.round(pb.y + pb.height / 2)) <= 1)).toBe(true);
   // «Más acciones»: un menú que se abre, se recorre con flechas y se cierra con Escape.
-  const more = result.locator('#result-more');
+  const more = result.locator('.more-actions');
   await more.focus();
   await page.keyboard.press('Enter');
   await expect(more).toHaveAttribute('aria-expanded', 'true');
@@ -225,7 +225,7 @@ test('editar en el móvil: todas las canciones, «Terminar» fijo encima de las 
   const rows = page.locator('#panel-shuffle .track');
   await expect(rows).toHaveCount(12);
   await expect(page.locator('#panel-shuffle #show-all-tracks')).toHaveText('Ver 30 canciones más');
-  await page.locator('#panel-shuffle #edit-tracks').click();
+  await page.locator('#panel-shuffle .edit-toggle').click();
   // Al editar se ven todas (ya están en memoria: sin peticiones) y no queda «Ver N más».
   await expect(rows).toHaveCount(42);
   await expect(page.locator('#panel-shuffle #show-all-tracks')).toBeHidden();
@@ -243,7 +243,7 @@ test('editar en el móvil: todas las canciones, «Terminar» fijo encima de las 
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const last = await rows.last().locator('.track-remove').boundingBox();
   expect(last.y + last.height).toBeLessThanOrEqual((await dock.boundingBox()).y);
-  // Ronda 5: «Terminar» desde abajo no mueve la página y el foco va a algo que se ve (aquí, una canción a la vista),
+  // «Terminar» desde abajo no mueve la página y el foco va a algo que se ve (aquí, una canción a la vista),
   // no a «Editar canciones», que queda muy arriba.
   // Lo que se ve: la primera canción a la vista no salta más de 80 px en pantalla (al final de la página, la barra y
   // la ayuda de edición dejan de ocupar sitio y el navegador recoloca el scroll).
@@ -267,14 +267,14 @@ test('editar en el móvil: todas las canciones, «Terminar» fijo encima de las 
   expect(focused.track).toBe(true);
   expect(focused.top).toBeGreaterThanOrEqual(focused.head - 1);
   expect(focused.bottom).toBeLessThanOrEqual(focused.floor + 1);
-  await expect(page.locator('#panel-shuffle #edit-tracks')).not.toBeFocused();
+  await expect(page.locator('#panel-shuffle .edit-toggle')).not.toBeFocused();
   expect(await page.evaluate(() => document.documentElement.classList.contains('has-dock'))).toBe(false);
   // Arriba del todo, con «Editar canciones» a la vista, el foco vuelve a él.
-  await page.locator('#panel-shuffle #edit-tracks').click();
+  await page.locator('#panel-shuffle .edit-toggle').click();
   await page.evaluate(() => scrollTo(0, 0));
-  await page.locator('#panel-shuffle #edit-tracks').scrollIntoViewIfNeeded();
+  await page.locator('#panel-shuffle .edit-toggle').scrollIntoViewIfNeeded();
   await done.click();
-  await expect(page.locator('#panel-shuffle #edit-tracks')).toBeFocused();
+  await expect(page.locator('#panel-shuffle .edit-toggle')).toBeFocused();
 });
 
 test('Tu top en una imagen: periodo y formato en un bloque, vista previa y «Compartir imagen» a la vista', async ({ page }) => {
@@ -312,7 +312,7 @@ test('Tu top en una imagen: periodo y formato en un bloque, vista previa y «Com
 test('¿Es aleatorio de verdad?: el resultado en un titular, los datos, qué se compara, la desviación en cada gráfico y las acciones al lado', async ({ page }) => {
   await demo(page);
   await openPanel(page, 'proof');
-  // Ronda 5: el resultado en una frase, justo después del título, y debajo los datos que lo dicen.
+  // El resultado en una frase, justo después del título, y debajo los datos que lo dicen.
   const headline = page.locator('#proof-headline');
   await expect(headline).toHaveText('Con Shuffl, todas salen primeras casi igual');
   expect(await headline.evaluate((e) => e.previousElementSibling.classList.contains('tool-title'))).toBe(true);
@@ -351,7 +351,6 @@ test('Barajar 390×844 en inglés: también 4 filas enteras con una playlist ele
   expect(await fullyVisible(page, '#panel-shuffle label.row')).toBeGreaterThanOrEqual(4);
 });
 
-// ---------- Ronda 5 ----------
 
 /** Botones (y el destino de la barra de Barajar) cuyo texto no cabe: scrollWidth > clientWidth en ellos o en su texto. */
 const truncated = (page) => page.evaluate(() => [...document.querySelectorAll('button, .btn, summary, #dest-summary')]
@@ -378,19 +377,19 @@ async function noTruncation(page, width) {
   await expect(page.locator('#panel-shuffle #result-meta')).toBeVisible();
   await idle(page);
   await check('resultado');
-  await page.locator('#panel-shuffle #edit-tracks').click();
+  await page.locator('#panel-shuffle .edit-toggle').click();
   // Las filas fuera de pantalla no se maquetan (content-visibility): primero a la vista.
-  const firstRow = page.locator('#panel-shuffle #result-tracks .track').first();
+  const firstRow = page.locator('#panel-shuffle .result-tracks .track').first();
   await firstRow.scrollIntoViewIfNeeded();
   await firstRow.locator('.track-remove').click();
   await check('editando');
-  await page.locator(width < 1024 ? '#edit-done' : '#panel-shuffle #edit-tracks').click();
+  await page.locator(width < 1024 ? '#edit-done' : '#panel-shuffle .edit-toggle').click();
   await page.locator('#tab-discover').click();
   await page.locator('#card-new').click();
   await page.locator('#new-go').click();
   await expect(page.locator('#panel-new #result-meta')).toBeVisible();
   await idle(page);
-  // La que se cortaba (ronda 4): entera, sin «…».
+  // La que se cortaba: entera, sin «…».
   await expect(page.locator('#new-more-songs')).toBeVisible();
   await expect(page.locator('#new-more-songs')).toHaveText('Añadir más canciones');
   await check('novedades');
@@ -418,8 +417,8 @@ test.describe('escritorio', () => {
     await noTruncation(page, 1440);
     // «Terminar» (el botón de la lista, pulsado): con borde y sin subrayado de enlace.
     await page.locator('#tab-shuffle').click();
-    await page.locator('#panel-shuffle #edit-tracks').click();
-    const done = page.locator('#panel-shuffle #edit-tracks');
+    await page.locator('#panel-shuffle .edit-toggle').click();
+    const done = page.locator('#panel-shuffle .edit-toggle');
     await expect(done).toHaveText('Terminar');
     expect(await done.evaluate((b) => getComputedStyle(b.querySelector('span')).textDecorationLine)).toBe('none');
     // El borde entra con una transición corta: se espera a que acabe.
@@ -464,7 +463,7 @@ test('editar en el móvil: la barra cuenta lo quitado y deshace; las × miden 44
   await pick(page, 'shuffle', 'Domingo lento');
   await page.locator('#shuffle-go').click();
   await idle(page);
-  await page.locator('#panel-shuffle #edit-tracks').click();
+  await page.locator('#panel-shuffle .edit-toggle').click();
   const text = page.locator('#edit-dock-text');
   const undo = page.locator('#edit-dock-undo');
   await expect(text).toHaveText('Editando la lista');

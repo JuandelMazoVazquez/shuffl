@@ -18,7 +18,7 @@ async function shuffleChill(page) {
 
 /** «Compartir» va en «Más acciones» del resultado. */
 async function share(page) {
-  await page.locator('#panel-shuffle #result-more').click();
+  await page.locator('#panel-shuffle .more-actions').click();
   await page.locator('#share-link').click();
 }
 

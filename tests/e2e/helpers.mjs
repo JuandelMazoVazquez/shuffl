@@ -50,7 +50,7 @@ const PARENT_TAB = {
 export async function openPanel(page, key) {
   await page.locator(`#tab-${PARENT_TAB[key]}`).click();
   // «Elige por mí» va junto al buscador de Barajar: con un resultado a la vista, primero se vuelve a la selección.
-  if (key === 'roulette' && await page.locator('#panel-shuffle #result-back').isVisible()) await page.locator('#panel-shuffle #result-back').click();
+  if (key === 'roulette' && await page.locator('#panel-shuffle .result-back').isVisible()) await page.locator('#panel-shuffle .result-back').click();
   await page.locator(`#card-${key}`).click();
   await expect(page.locator(`#panel-${key}`)).toBeVisible();
 }

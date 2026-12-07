@@ -18,7 +18,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const themes = { oscuro: tokens(':root {'), claro: tokens(':root[data-theme="light"]') };
 const pairs = [['text', 'bg'], ['text', 'surface'], ['muted', 'bg'], ['muted', 'surface'], ['muted', 'surface-2'], ['accent', 'bg'], ['accent', 'surface'], ['on-accent', 'accent'], ['danger', 'bg'], ['text', 'surface-2'],
   ['on-lime', 'lime'],
-  // v1.7: filas y controles al pasar y al pulsar, lo marcado (--selected), los chips elegidos (--bg sobre --text) y el
+  // v1.6: filas y controles al pasar y al pulsar, lo marcado (--selected), los chips elegidos (--bg sobre --text) y el
   // botón principal al pasar y al pulsar.
   ['text', 'hover'], ['muted', 'hover'], ['text', 'pressed'], ['muted', 'pressed'], ['text', 'selected'], ['muted', 'selected'],
   ['bg', 'text'], ['on-lime', 'lime-hover'], ['on-lime', 'lime-press']];
@@ -41,7 +41,7 @@ for (const [name, t] of Object.entries(themes)) {
   });
 }
 
-// v1.7: la cabecera del resultado se tiñe con el color de la carátula (--tinted: --tint al --tint-mix sobre --bg, en
+// v1.6: la cabecera del resultado se tiñe con el color de la carátula (--tinted: --tint al --tint-mix sobre --bg, en
 // sRGB). Peor caso de lo que puede dar dominantColor (js/color.js descarta lo de luminancia > 235 y < 28): lo más claro
 // en oscuro (blanco casi puro, amarillo, la lima) y lo más oscuro en claro (gris, azul, rojo). Encima van texto,
 // secundario, enlaces y bordes de controles.
@@ -63,11 +63,11 @@ for (const [name, t] of Object.entries(themes)) {
 
 test('las paletas usan los colores de la marca Shuffl', () => {
   const o = themes.oscuro;
-  // v1.7: neutros de reproductor de música y la lima de Shuffl como acento.
+  // v1.6: neutros de reproductor de música y la lima de Shuffl como acento.
   assert.deepEqual([o.bg, o.surface, o['surface-2'], o.hover, o.accent, o.text, o.muted].map((c) => c.toLowerCase()),
     ['#121212', '#181818', '#1f1f1f', '#292929', '#c6ff3d', '#ffffff', '#b3b3b3']);
   const c = themes.claro;
-  // v1.7: fondo hueso y superficies blancas, sin bordes de tinta; el verde oscuro para controles pequeños y enlaces.
+  // v1.6: fondo hueso y superficies blancas, sin bordes de tinta; el verde oscuro para controles pequeños y enlaces.
   assert.deepEqual([c.bg, c.surface, c['surface-2'], c.accent, c.lime].map((x) => x.toLowerCase()), ['#f5f5f0', '#ffffff', '#ecede5', '#3d6b00', '#c6ff3d']);
   for (const bgName of ['bg', 'surface', 'surface-2']) assert.ok(ratio(c.accent, c[bgName]) >= 4.5, `verde oscuro AA sobre --${bgName}`);
 });
@@ -76,7 +76,7 @@ test('el texto sobre la lima (botón principal, tarjeta destacada) cumple AA en 
   for (const t of Object.values(themes)) assert.ok(ratio(t['on-lime'], t.lime) >= 4.5);
 });
 
-// v1.7: la lima casi no se distingue del lienzo claro (≈1,1:1); el botón principal lleva un contorno --control que sí
+// v1.6: la lima casi no se distingue del lienzo claro (≈1,1:1); el botón principal lleva un contorno --control que sí
 // llega a 3:1 contra el lienzo y contra los tres rellenos de la lima (reposo, al pasar y al pulsar).
 test('el contorno del botón principal en claro llega a 3:1 contra el fondo y la lima', () => {
   const c = themes.claro;

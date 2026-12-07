@@ -1,4 +1,4 @@
-/* Shuffl · sistema visual (v1.7). Documentado en docs/BRAND.md.
+/* Shuffl · sistema visual (v1.6). Documentado en docs/BRAND.md.
    Paleta: neutros de reproductor de música (lienzo #121212) con la lima de Shuffl como acento. Oscuro por defecto; claro
    con data-theme="light" (o "auto" siguiendo al sistema).
    --accent es el verde para texto y controles pequeños; --lime, el relleno del botón principal en los dos temas.
@@ -553,7 +553,7 @@ img.cover, img.track-cover, img.again-cover { outline: 1px solid var(--cover-lin
   .setup-preview:hover .sp-card-1 { rotate: -20deg; translate: -8px 12px; }
   .setup-preview:hover .sp-card-3 { rotate: 15deg; translate: 24px 16px; }
 }
-/* Ayuda (ronda 6): un solo bloque de enlaces alineados (Client ID, guía y errores típicos), del mismo peso y a 15 px,
+/* Ayuda: un solo bloque de enlaces alineados (Client ID, guía y errores típicos), del mismo peso y a 15 px,
    en columna en el móvil y en una fila en el escritorio. Color de texto con el subrayado de --link-line. */
 .setup-links { display: grid; justify-items: start; margin-top: var(--s-5); }
 .setup-links > .more { margin-top: 0; }
@@ -845,7 +845,7 @@ img.cover, img.track-cover, img.again-cover { outline: 1px solid var(--cover-lin
 .card.list-row .card-title { font: 600 var(--fs-m)/1.3 var(--font); }
 .card-chevron { flex: none; margin-left: auto; display: grid; align-self: center; color: var(--muted); }
 .card-chevron svg { width: 20px; height: 20px; }
-/* Entrada destacada compacta (Más · Sobre Shuffl, ronda 5): una fila de 56-72 px; el minigráfico de la prueba hace de
+/* Entrada destacada compacta (Más · Sobre Shuffl): una fila de 56-72 px; el minigráfico de la prueba hace de
    icono (sin otro icono al lado). */
 .card.promo { min-height: 64px; gap: var(--s-3); padding: var(--s-3) var(--s-2) var(--s-3) var(--s-4); }
 .card.promo .proof-mini { margin-left: 0; width: 52px; height: 32px; }
@@ -1087,7 +1087,7 @@ img.cover, img.track-cover, img.again-cover { outline: 1px solid var(--cover-lin
 .result { position: relative; container-type: inline-size; }
 /* Con un resultado a la vista que trae su propio «‹ Volver…», la cabecera de la pantalla sobra: un solo título (el de la
    playlist) y un solo «atrás» (Novedades, Más de tus álbumes, Olvidadas, Guardar tu top…). */
-.panel:has(> .result:not([hidden]) #result-back) > :is(.back-link, .tool-title, .lead) { display: none; }
+.panel:has(> .result:not([hidden]) .result-back) > :is(.back-link, .tool-title, .lead) { display: none; }
 .result-grid { display: grid; min-width: 0; }
 .result-side, .result-body { min-width: 0; }
 .confetti { position: relative; height: 0; pointer-events: none; z-index: 2; }
@@ -1632,7 +1632,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: var(--r-
 
   /* Barajar: el modo arriba a todo el ancho; debajo, la biblioteca a la izquierda y, a la derecha (fija al hacer
      scroll), lo mismo que la barra del móvil: lo elegido, el destino en una línea, el botón y «Más opciones». */
-  /* Ronda 6: el panel de acción empieza a la altura del título y queda fijo a 96 px de arriba (cabecera + 24 px), al
+  /* El panel de acción empieza a la altura del título y queda fijo a 96 px de arriba (cabecera + 24 px), al
      lado de lo que eliges; el modo, el buscador y la lista, en la columna de la izquierda. */
   .shuffle-form { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: var(--s-7); align-items: start; }
   .shuffle-form > :not(.shuffle-grid), .shuffle-grid > .shuffle-pick { grid-column: 1; }

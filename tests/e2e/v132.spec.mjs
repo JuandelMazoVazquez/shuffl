@@ -240,7 +240,7 @@ test.describe('más interactiva', () => {
     const rows = page.locator('#panel-shuffle .tracks .track');
     const first = await rows.nth(0).locator('.track-name').textContent();
     const second = await rows.nth(1).locator('.track-name').textContent();
-    await page.locator('#panel-shuffle #edit-tracks').click();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await rows.nth(0).locator('.track-remove').click();
     await rows.nth(0).locator('.track-remove').click();
     await expect(resultMeta(page)).toContainText('78 canciones');
@@ -268,7 +268,7 @@ test.describe('más interactiva', () => {
     await swipe();
     await page.waitForTimeout(400);
     await expect(resultMeta(page)).toContainText('80 canciones');
-    await page.locator('#panel-shuffle #edit-tracks').click();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await swipe();
     await expect(resultMeta(page)).toContainText('79 canciones');
   });
@@ -328,7 +328,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await shuffleOnce(page, 'Chill');
     const [list] = byName('Chill · Shuffl');
     state.failures.push({ match: /PUT \/playlists\/new\d+\/items/, status: 500, body: {}, times: 3 });
-    await page.locator('#panel-shuffle #edit-tracks').click();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await page.locator('#panel-shuffle .tracks .track').first().locator('.track-remove').click();
     await expect(errorBox(page)).toContainText('Spotify no responde');
     expect(list.tracks).toHaveLength(80);
@@ -342,7 +342,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await shuffleOnce(page, 'Chill');
     const [list] = byName('Chill · Shuffl');
     state.lists.delete(list.id);
-    await page.locator('#panel-shuffle #edit-tracks').click();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await page.locator('#panel-shuffle .tracks .track').first().locator('.track-remove').click();
     await expect(errorBox(page)).toContainText('ya no está en tu biblioteca');
     await backToForm(page);
@@ -358,7 +358,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
       await route.fallback();
     });
     const rows = page.locator('#panel-shuffle .tracks .track');
-    await page.locator('#panel-shuffle #edit-tracks').click();
+    await page.locator('#panel-shuffle .edit-toggle').click();
     await rows.nth(0).locator('.track-remove').click();
     await expect(page.locator('body')).toHaveClass(/busy/, { timeout: 3000 });
     await rows.nth(1).locator('.track-remove').click();
@@ -377,7 +377,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await idle(page);
     const rows = page.locator('#panel-forgotten .tracks .track');
     const first = await rows.first().locator('.track-name').textContent();
-    await page.locator('#panel-forgotten #edit-tracks').click();
+    await page.locator('#panel-forgotten .edit-toggle').click();
     await rows.first().locator('.track-remove').click();
     await expect(page.locator('#panel-forgotten #list-status .live')).toContainText('Guardado');
     await idle(page);
@@ -385,7 +385,7 @@ test.describe('revisión de seguridad, ronda 1', () => {
     await expect(resultMeta(page, 'forgotten')).toContainText('59 canciones');
     await idle(page);
     const second = await rows.first().locator('.track-name').textContent();
-    await page.locator('#panel-forgotten #edit-tracks').click();
+    await page.locator('#panel-forgotten .edit-toggle').click();
     await rows.first().locator('.track-remove').click();
     await expect(page.locator('#panel-forgotten #list-status .live')).toContainText('Guardado');
     await idle(page);
