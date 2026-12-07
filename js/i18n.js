@@ -16,6 +16,7 @@ const es = {
   openInSpotify: 'Abrir en Spotify', contentFromSpotify: 'Contenido de Spotify: abrir Spotify', preview: 'Primeras canciones',
   skipped: '{n} elementos omitidos (archivos locales o no disponibles).',
   errEmpty: 'Lo que has elegido no tiene canciones. Elige otra playlist.',
+  errAllRemoved: 'Una playlist de Shuffl no puede quedarse vacía: sigue como la última vez que se guardó.',
   errSession: 'La sesión ha caducado. Vuelve a conectar con Spotify.',
   err403: 'Spotify ha denegado el acceso (403). Comprueba que tu cuenta está en User Management del dashboard y que el dueño de la app tiene Premium.',
   err404: 'Spotify no encuentra ese recurso (404).',
@@ -289,6 +290,7 @@ const en = {
   openInSpotify: 'Open in Spotify', contentFromSpotify: 'Content from Spotify: open Spotify', preview: 'First songs',
   skipped: '{n} items skipped (local files or unavailable).',
   errEmpty: 'What you picked has no songs. Pick another playlist.',
+  errAllRemoved: 'A Shuffl playlist cannot be empty: it stays as it was last saved.',
   errSession: 'Your session expired. Connect to Spotify again.',
   err403: 'Spotify denied access (403). Check that your account is in User Management in the dashboard and that the app owner has Premium.',
   err404: 'Spotify cannot find that resource (404).',
@@ -860,7 +862,7 @@ Object.assign(es, {
   destReuseNamed: 'Crear «{name}»', destReuseHintNone: 'Se llamará como lo que elijas, con «· Shuffl» al final. Tus playlists no se tocan.',
   destReplacesOne: 'Sustituye a tu baraja anterior, «{name}». Tus playlists no se tocan.',
   destReplacesMany: 'Sustituye a tus {n} barajas anteriores de Shuffl. Tus playlists no se tocan.',
-  destReplacesNone: 'No sustituye a ninguna: no tienes otra baraja de Shuffl. Tus playlists no se tocan.',
+  destReplacesNone: 'Si ya tienes otra baraja de Shuffl, la sustituye. Tus playlists no se tocan.',
   destKeepsOld: 'Tus barajas anteriores se quedan (lo cambias en Ajustes). Tus playlists no se tocan.',
   destAsksFirst: 'Antes te enseña cuáles quita.',
   destSelfHintNamed: 'Solo cambia el orden de «{name}»: no crea otra ni quita canciones. Puedes deshacerlo.',
@@ -882,7 +884,7 @@ Object.assign(en, {
   destReuseNamed: 'Create “{name}”', destReuseHintNone: 'It is named after what you pick, ending in “· Shuffl”. Your playlists are not touched.',
   destReplacesOne: 'Replaces your previous shuffle, “{name}”. Your playlists are not touched.',
   destReplacesMany: 'Replaces your {n} previous Shuffl shuffles. Your playlists are not touched.',
-  destReplacesNone: 'Replaces nothing: you have no other Shuffl shuffle. Your playlists are not touched.',
+  destReplacesNone: 'If you already have another Shuffl shuffle, this replaces it. Your playlists are not touched.',
   destKeepsOld: 'Your previous shuffles stay (change it in Settings). Your playlists are not touched.',
   destAsksFirst: 'It shows you which ones first.',
   destSelfHintNamed: 'Only changes the order of “{name}”: it creates no other and removes no songs. You can undo it.',
@@ -936,7 +938,7 @@ Object.assign(en, {
   proofTableCaption: 'Times each song came first over {n} shuffles',
 });
 
-// v1.6, ronda 3: resultado con acciones iguales y edición en todos los tamaños, demo honesta, búsqueda sin resultados,
+// v1.6: resultado con acciones iguales y edición en todos los tamaños, demo honesta, búsqueda sin resultados,
 // alta más corta y nombres que dicen lo que hacen.
 Object.assign(es, {
   undoShort: 'Deshacer',
@@ -979,7 +981,7 @@ Object.assign(en, {
   setupSampleSongs: 'Slow Lights;Glass Waves;Neon Afternoons;Golden Postcards',
 });
 
-// v1.6, ronda 4: usabilidad de Barajar, del resultado, de Tu top y de la prueba.
+// v1.6: usabilidad de Barajar, del resultado, de Tu top y de la prueba.
 Object.assign(es, {
   shuffleLead: 'Cada canción, las mismas posibilidades.',
   timeHint: 'Duración aproximada, ±2 min.',
@@ -1029,7 +1031,7 @@ Object.assign(en, {
   snapTitle: 'Your top as a playlist', cardSnapSub: 'Or what you played last',
 });
 
-// v1.6, ronda 5: el paso 2 del alta en tres bloques (abrir, rellenar, copiar) y el formulario de Spotify como una lista
+// v1.6: el paso 2 del alta en tres bloques (abrir, rellenar, copiar) y el formulario de Spotify como una lista
 // «campo → valor». Los nombres de los campos, en inglés como en la web de Spotify, con una explicación al lado.
 Object.assign(es, {
   copied: 'Copiado', selected: 'Seleccionado',
@@ -1073,7 +1075,7 @@ Object.assign(en, {
   homeQuick: 'Shortcuts', quickTime: 'Shuffle by time', quickTimeSub: 'For the gym, a commute or a trip',
 });
 
-// v1.6, ronda 5: usabilidad (por tiempo en una fila, búsqueda vacía con lo elegido, edición, Inicio, Tu top, prueba y Más).
+// v1.6: usabilidad (por tiempo en una fila, búsqueda vacía con lo elegido, edición, Inicio, Tu top, prueba y Más).
 Object.assign(es, {
   pickerKeptOne: 'Sigue elegida:', pickerKeptMany: 'Siguen elegidas {n}', pickerKeptShow: 'Ver', pickerKeptShowLabel: 'Ver las {n} elegidas',
   editingCount: 'Editando · {n} quitada|Editando · {n} quitadas', undoRemoveNamed: 'Deshacer: vuelve «{name}»',
@@ -1099,7 +1101,7 @@ Object.assign(en, {
   demoRealLine: 'Connect your Spotify to really play and share.',
 });
 
-// Ronda 6: alta con los campos que fallan a la vista, paso de instalar omitido u opcional.
+// Alta con los campos que fallan a la vista, paso de instalar omitido u opcional.
 Object.assign(es, {
   setupStateSkipped: 'Omitido',
   setupFormLeadKey: 'Pulsa «Create app». En el nombre y la descripción vale lo que quieras; estos tres campos, exactamente así:',

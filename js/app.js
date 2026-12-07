@@ -95,7 +95,7 @@ const ICONS = {
   clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 7v5l3 2'],
   trophy: ['M8 4h8v5a4 4 0 0 1-8 0Z', 'M8 6H4a3 3 0 0 0 4 4', 'M16 6h4a3 3 0 0 1-4 4', 'M12 13v4', 'M8 21h8', 'M10 17h4v4h-4Z'],
   album: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4'],
-  // Ronda 6, un concepto por icono: imagen (Tu top en una imagen) y capas (una mezcla de varias playlists).
+  // Un concepto por icono: imagen (Tu top en una imagen) y capas (una mezcla de varias playlists).
   image: ['M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'm4 16 4.5-4.5 4 4L15 13l5 5', 'M15 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3'],
   layers: ['m12 2 10 5-10 5L2 7Z', 'm2 12 10 5 10-5', 'm2 17 10 5 10-5'],
   pin: ['M12 17v5', 'M9 4h6l-1 6 3 3H7l3-3Z'],
@@ -590,19 +590,14 @@ async function appPlaylistsNow(exclude, category) {
 }
 
 /**
- * Las playlists de Shuffl de categoría «shuffle» de la última lectura de tu biblioteca (sin pedir nada a Spotify), salvo
- * `exclude`. Solo para explicar a cuál sustituye la siguiente baraja.
+ * Las que sustituiría una baraja nueva según la última lectura de tu biblioteca (sin pedir nada a Spotify), salvo
+ * `exclude`. Solo para explicarlo: puede estar atrasada.
  */
-const categoryMemo = new Map();
 async function previousShuffles(exclude) {
   if (!S.me) return [];
   const mine = S.raw.filter((p) => isAppPlaylist(p, S.me.id) && !exclude.includes(p.id));
-  const cats = await Promise.all(mine.map((p) => {
-    const key = `${p.id}:${p.description ?? ''}`;
-    if (!categoryMemo.has(key)) categoryMemo.set(key, appCategory(p));
-    return categoryMemo.get(key);
-  }));
-  return mine.filter((_, i) => cats[i] === 'shuffle');
+  const cats = await Promise.all(mine.map(appCategory));
+  return mine.filter((_, i) => replacedBy('shuffle', cats[i]));
 }
 
 /**
@@ -1206,7 +1201,7 @@ function renderResult(container, status, o) {
     const v = ++rev;
     const uris = tracks.map((x) => x.uri);
     // Errores que reintentar no arregla (la quitaste toda, o ya no es de Shuffl): no queda nada que guardar ahí.
-    if (!uris.length) { pending = false; throw new UserError(t('errEmpty'), 'errEmpty'); }
+    if (!uris.length) { pending = false; throw new UserError(t('errAllRemoved'), 'errAllRemoved'); }
     st.phase('saving');
     try {
       await withWriteLock(async () => {
@@ -1324,7 +1319,9 @@ function renderResult(container, status, o) {
     showAll.hidden = !left;
     showAll.textContent = t('showMoreTracks', { n: fmt(left) });
   }
-  rowsEl = h('ol', { class: 'tracks', id: 'result-tracks', 'aria-label': t('preview') }, o.tracks.slice(0, painted).map(rowFor));
+  const seq = ++resultSeq;
+  const tracksId = `result-tracks-${seq}`;
+  rowsEl = h('ol', { class: 'tracks result-tracks', id: tracksId, 'aria-label': t('preview') }, o.tracks.slice(0, painted).map(rowFor));
   syncMeta();
   syncRows();
 
@@ -1345,7 +1342,7 @@ function renderResult(container, status, o) {
     if (on) paintAll();
   };
   // En la barra de acciones es un icono (lápiz); pulsado, «✓ Terminar» con su texto a la vista.
-  const editBtn = h('button', { class: 'btn small edit-toggle', type: 'button', id: 'edit-tracks', title: t('editTracks'), 'aria-pressed': 'false', 'aria-controls': 'result-tracks', onclick: () => {
+  const editBtn = h('button', { class: 'btn small edit-toggle', type: 'button', title: t('editTracks'), 'aria-pressed': 'false', 'aria-controls': tracksId, onclick: () => {
     setEditing(editBtn.getAttribute('aria-pressed') !== 'true');
   } }, icon(...ICONS.edit), h('span', { class: 'visually-hidden' }, t('editTracks')));
   container.classList.remove('is-editing');
@@ -1375,7 +1372,7 @@ function renderResult(container, status, o) {
   // «Más acciones»: lo que no cabe en la fila. Menú en un popover justo después de su botón (Esc o tocar fuera lo
   // cierra), con focusgroup («menu»: una parada de tabulador y flechas); donde no hay focusgroup, roles y teclas a mano.
   // En la demo la playlist no existe en Spotify: sin «Abrir en Spotify».
-  const menuId = `result-menu-${++resultSeq}`;
+  const menuId = `result-menu-${seq}`;
   const menu = h('div', { class: 'mix-menu result-menu', id: menuId, popover: 'auto' });
   const menuItem = (el) => {
     el.className = 'mix-menu-item';
@@ -1387,7 +1384,7 @@ function renderResult(container, status, o) {
     h('button', { type: 'button', id: 'share-link', onclick: () => shareLink(o.playlistId, info) }, icon(...ICONS.share), h('span', {}, t('share'))),
     ...(o.extra ?? []),
   ].filter(Boolean).map(menuItem);
-  // Nombre con aria-label: #result-more se repite en cada pantalla con resultado (como #play-now), así que
+  // Nombre con aria-label: «Más acciones» se repite en cada pantalla con resultado (como #play-now), así que
   // aria-labelledby podría apuntar al de otra.
   const group = h('div', { focusgroup: 'menu nomemory', 'aria-label': t('moreActions') }, menuItems);
   if (!('focusGroup' in HTMLElement.prototype)) {
@@ -1403,7 +1400,7 @@ function renderResult(container, status, o) {
     });
   }
   menu.append(group);
-  const moreBtn = h('button', { class: 'btn small more-actions', type: 'button', id: 'result-more', title: t('moreActions'), popovertarget: menuId, 'aria-expanded': 'false', 'aria-haspopup': 'menu' },
+  const moreBtn = h('button', { class: 'btn small more-actions', type: 'button', title: t('moreActions'), popovertarget: menuId, 'aria-expanded': 'false', 'aria-haspopup': 'menu' },
     icon(...ICONS.dots), h('span', { class: 'visually-hidden' }, t('moreActions')));
   menu.addEventListener('toggle', (e) => {
     moreBtn.setAttribute('aria-expanded', String(e.newState === 'open'));
@@ -1657,7 +1654,7 @@ function shufflePanel() {
   const slider = h('input', { type: 'range', id: 'sh-slider', min: String(MIN_MINUTES), max: String(SLIDER_MAX), step: '5', value: '45', 'aria-label': t('timeCustomLabel'), oninput: () => syncTime() });
   const sliderOut = h('output', { id: 'sh-slider-out', for: 'sh-slider' });
   const customBox = h('label', { class: 'slider-box', id: 'sh-custom', hidden: true }, h('span', { class: 'slider-head' }, t('timeCustomLabel'), sliderOut), slider);
-  // En el móvil, los ejemplos van en una sola fila que se desliza (ronda 5): la lista de playlists queda a la vista.
+  // En el móvil, los ejemplos van en una sola fila que se desliza: la lista de playlists queda a la vista.
   const presetsEl = h('div', { class: 'presets', id: 'sh-presets', role: 'group', 'aria-label': t('presetsLabel') },
     TIME_PRESETS.map((p) => presetBtn(p.key, t(`preset_${p.key}`), t('minutesShort', { n: p.minutes }))),
     presetBtn('custom', t('timeCustom'), ''));
@@ -2412,9 +2409,9 @@ function toolPanel(id, title, lead, status, ...body) {
  * Atrás: un botón de icono redondo (‹), como el de un reproductor; el lector oye «Volver a Más», «Volver a Descubrir»…
  * Vuelve a la pantalla de la que se vino (o a su pestaña).
  */
-function backBar(id, onclick = () => S.back(), text) {
+function backBar(extraClass, onclick = () => S.back(), text) {
   const label = h('span', { class: 'visually-hidden' }, text ?? '');
-  const btn = h('button', { class: 'back-link', type: 'button', id, title: text ?? null, onclick }, icon(...ICONS.back), label);
+  const btn = h('button', { class: extraClass ? `back-link ${extraClass}` : 'back-link', type: 'button', title: text ?? null, onclick }, icon(...ICONS.back), label);
   if (text) return btn; // Con texto fijo (el del resultado), no sigue a la pantalla de origen.
   btn.sync = () => { btn.title = label.textContent = t('backTo', { name: t(TAB_LABEL[S.backTarget()] ?? 'tabHome') }); };
   BACK_BARS.add(btn);
@@ -2741,10 +2738,6 @@ function backupPanel() {
 
 // ---------- Ajustes ----------
 
-/**
- * Valor para copiar (Redirect URI, enlaces): un bloque de solo lectura que parte líneas, así se lee entero en el móvil,
- * y «Copiar» al lado o, si no cabe, debajo a todo el ancho. El aviso de «Copiada» va en una región aparte (`role=status`).
- */
 /** Puntos donde una dirección se puede partir de línea: tras «://», «.» y «/». */
 const urlBreaks = (value) => value.split(/(?<=:\/\/|[./])/).flatMap((part, i) => (i ? [h('wbr'), part] : [part]));
 
@@ -3108,8 +3101,6 @@ function proofPanel() {
   /**
    * Un gráfico con escala común en porcentaje (`axisMax`, múltiplo de 5): marcas cada 5 %, rejilla tenue y la línea de lo
    * justo justo en el 10 %. Los rótulos van en su columna, nunca encima de las barras.
-   */
-  /**
    * Las barras son dibujo (aria-hidden, sin foco: no son 20 paradas de tabulación); los datos, en la tabla de «Ver
    * como tabla» y la conclusión en texto. Con ratón, cada barra dice su valor al pasar (title).
    */
@@ -3162,7 +3153,7 @@ function proofPanel() {
     }
   }
 
-  // Ronda 5: primero el resultado en una frase («Con Shuffl, todas salen primeras casi igual») y los datos que lo dicen;
+  // Primero el resultado en una frase («Con Shuffl, todas salen primeras casi igual») y los datos que lo dicen;
   // justo antes de los gráficos, qué se compara; los dos gráficos (con la leyenda común y su desviación máxima; el gris,
   // un ejemplo simulado con sesgo, no datos de nadie) y, junto a ellos, las acciones; luego el porqué y la explicación
   // técnica, plegada.
@@ -3341,7 +3332,6 @@ function discoverGenPanel(kind) {
   const genreBox = h('label', { class: 'field-wide', hidden: true }, t('genreLabel'), genreSel);
   const days = isNew ? segmented('new-days', t('newDaysLabel'), RELEASE_DAYS.map((d) => [String(d), t('lastDays', { n: d })]), (v) => setItem(KEYS.discoverDays, Number(v))) : null;
   days?.set(String(RELEASE_DAYS.includes(getItem(KEYS.discoverDays)) ? getItem(KEYS.discoverDays) : 30));
-  // Las opciones, como chips de filtro (a su ancho, en fila).
 
   const srcLine = h('p', { class: 'source-line', id: `${kind}-source` });
   const go = h('button', { class: 'btn primary big', type: 'button', id: `${kind}-go`, onclick: () => run() }, t(isNew ? 'newBtn' : 'exploreBtn'));
@@ -3498,7 +3488,7 @@ function discoverGenPanel(kind) {
     : t('fewerFound', { n: fmt(n) }));
   /** El aviso remite a un ajuste: el acceso, al lado. Vuelve a las opciones (guardando lo quitado) con el ajuste a la vista. */
   const perArtistLink = () => h('button', { class: 'btn small ghost', type: 'button', id: `${kind}-per-artist-open`, onclick: () => {
-    result.querySelector('#result-back')?.click();
+    result.querySelector('.result-back')?.click();
     if (form.hidden) return;
     moreBox.open = true;
     perArtist.el.querySelector('input:checked')?.focus();
@@ -3900,7 +3890,7 @@ const PANEL_LABEL = {
   roulette: 'rouletteTitle', proof: 'proofTitle', diag: 'diagTitle2',
 };
 const PANEL_ICON = {
-  // Un concepto, un icono (ronda 6): el compás es solo la pestaña Descubrir; el reloj, solo «por tiempo»; el trofeo, tu
+  // Un concepto, un icono: el compás es solo la pestaña Descubrir; el reloj, solo «por tiempo»; el trofeo, tu
   // top en playlist; la imagen, tu top en una imagen; el calendario, lo de hace años.
   new: 'spark', explore: 'album', forgotten: 'calendar', summary: 'image',
   sort: 'sort', dups: 'dups', backup: 'backup', snap: 'trophy', orphans: 'orphans', split: 'split',
@@ -3945,7 +3935,7 @@ function proofMini() {
 }
 
 /**
- * Más (ronda 5): quien entra suele buscar una herramienta. Primero las herramientas para tus playlists (baldosas en
+ * Más: quien entra suele buscar una herramienta. Primero las herramientas para tus playlists (baldosas en
  * rejilla); después «Sobre Shuffl», con la prueba de que es aleatorio de verdad en una fila destacada y compacta (su
  * minigráfico hace de icono), y al final la cuenta y la app, como lista.
  */
@@ -3967,7 +3957,7 @@ function morePanel() {
     h('h2', {}, t('moreAccount')),
     h('div', { class: 'cards rows' },
       navCard('pin', t('pinTitle'), t('cardPinSub'), 'list-row'),
-      // Deshacer, a la vista (ronda 6): abre Ajustes en su apartado, con el foco en él.
+      // Deshacer, a la vista: abre Ajustes en su apartado, con el foco en él.
       navCard('undo', t('undo'), t('cardUndoSub'), 'list-row', { iconKey: 'undo', onclick: () => {
         S.show('settings');
         const title = document.getElementById('settings-undo');
@@ -4272,7 +4262,7 @@ function renderSetup(problem) {
   let step = known ? 2 : Number.isInteger(saved) && saved >= 0 && saved < SETUP_STEPS.length ? saved : null;
   // Pasos pasados con Siguiente. Si saltas a uno posterior («Ya tengo mi Client ID»), los de antes quedan como
   // opcionales, no como hechos. Al volver a un paso guardado, se dan por pasados los anteriores. Instalar solo está
-  // hecho en la app instalada: pasarlo desde el navegador es omitirlo (ronda 6).
+  // hecho en la app instalada: pasarlo desde el navegador es omitirlo.
   const done = new Set(known || step === null ? [] : Array.from({ length: step }, (_, i) => i));
 
   const idIn = h('input', { type: 'text', id: 'client-id', class: 'text mono', value: auth.getClientId(), placeholder: t('clientIdPlaceholder'), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': 'client-id-hint' });

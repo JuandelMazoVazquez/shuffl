@@ -45,7 +45,7 @@ test('dónde barajar dice el nombre real y a cuál sustituye; la acción se ve s
   await expect(label).toHaveText('Crear «Rock · Shuffl»');
   await expect(page.locator('#dest-summary')).toHaveText('Se creará «Rock · Shuffl»');
   await expect(page.locator('#shuffle-go')).toHaveText('Barajar');
-  await expect(hint).toContainText('No sustituye a ninguna');
+  await expect(hint).toContainText('Si ya tienes otra baraja de Shuffl');
   await expect(page.locator('#dest-self-hint')).toContainText('Solo cambia el orden de «Rock»');
   // La barra de acción, con el resumen y el botón, a la vista encima de las pestañas sin hacer scroll.
   // Lo elegido, junto a «Origen»: «1 elegida», y el total para el lector y al abrirlo.
