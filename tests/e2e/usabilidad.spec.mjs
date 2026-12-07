@@ -471,8 +471,9 @@ test('editar en el móvil: la barra cuenta lo quitado y deshace; las × miden 44
   const row = page.locator('#panel-shuffle .track').first();
   const x = await row.locator('.track-remove').boundingBox();
   const dur = await row.locator('.track-dur').boundingBox();
-  expect(x.width).toBeGreaterThanOrEqual(44);
-  expect(x.height).toBeGreaterThanOrEqual(44);
+  // Redondeado: en Linux la caja puede medir 43,99997 px.
+  expect(Math.round(x.width)).toBeGreaterThanOrEqual(44);
+  expect(Math.round(x.height)).toBeGreaterThanOrEqual(44);
   expect(x.x).toBeGreaterThanOrEqual(dur.x + dur.width + 4);
   const first = await row.locator('.track-name').textContent();
   await row.locator('.track-remove').click();
